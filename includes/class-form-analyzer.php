@@ -71,6 +71,18 @@ class CCRGPD_Form_Analyzer
     ];
 
     /**
+     * Types de champs dont la nature ne dépend pas du libellé.
+     * « Adresse professionnelle » dans un champ e-mail est une adresse e-mail, pas une adresse postale.
+     */
+    private const TYPED_FIELDS = [
+        'email' => 'adresse e-mail',
+        'phone' => 'téléphone',
+        'tel' => 'téléphone',
+        'name' => 'nom et prénom',
+        'address' => 'adresse postale',
+    ];
+
+    /**
      * Analyse un ensemble de champs et retourne les catégories RGPD détectées
      * 
      * @param array $fields Tableau de champs avec 'label' et 'type'
@@ -93,7 +105,23 @@ class CCRGPD_Form_Analyzer
                 $result['ignored'][] = $field;
                 continue;
             }
-            
+
+            // Le type prime sur le libellé (e-mail, téléphone, nom, adresse), avant le filtre des mots-clés ignorés :
+            // un champ e-mail libellé « E-mail pour la newsletter » reste une donnée personnelle
+            $typed = self::TYPED_FIELDS[strtolower(trim($type))] ?? null;
+            if ($typed !== null) {
+                if (!isset($result['categories']['identite'])) {
+                    $result['categories']['identite'] = [
+                        'info' => self::CATEGORIES['identite'],
+                        'fields' => [],
+                    ];
+                }
+                if (!in_array($typed, $result['categories']['identite']['fields'], true)) {
+                    $result['categories']['identite']['fields'][] = $typed;
+                }
+                continue;
+            }
+
             // Ignorer les champs avec des mots-clés non pertinents
             if (self::isIgnoredLabel($label)) {
                 $result['ignored'][] = $field;
@@ -287,8 +315,9 @@ class CCRGPD_Form_Analyzer
         $hasEmail = false;
         $emailKeywords = ['mail', 'courriel'];
         
-        // Mots-clés pour regrouper
-        $addressKeywords = ['adresse', 'ville', 'city', 'code postal', 'cp', 'zip', 'pays', 'country', 'rue', 'street', 'postale'];
+        // Mots-clés pour regrouper. Pas « pays » ni « country » : un pays ou un département seul n'est pas une adresse postale
+        // (les sous-champs d'un champ adresse sont déjà regroupés par leur type dans analyze())
+        $addressKeywords = ['adresse', 'ville', 'city', 'code postal', 'cp', 'zip', 'rue', 'street', 'postale'];
         $nameKeywords = ['prénom', 'prenom', 'nom de famille', 'firstname', 'lastname'];
         
         foreach ($fields as $field) {

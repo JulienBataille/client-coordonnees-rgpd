@@ -96,9 +96,12 @@ class CCRGPD_Shortcodes
             
             $name = ($config['name_override'] ?? '') ?: $f['name'];
             
-            // Utiliser l'analyse pour générer le texte des données
+            // Texte saisi dans l'onglet RGPD, sinon détection automatique
             $dataText = '';
-            if (!empty($f['analysis']['categories'])) {
+            $override = trim((string) ($config['data_override'] ?? ''));
+            if ($override !== '') {
+                $dataText = nl2br(esc_html($override));
+            } elseif (!empty($f['analysis']['categories'])) {
                 $dataText = CCRGPD_Form_Analyzer::generateLegalText($f['analysis']);
             } else {
                 // Fallback : ancien système
@@ -142,7 +145,7 @@ class CCRGPD_Shortcodes
             $out .= '<li>' . sprintf(self::t('rights_email'), '<a href="mailto:' . esc_attr($e) . '">' . esc_html($e) . '</a>') . '</li>';
         }
         if ($a) {
-            $out .= '<li>' . self::t('rights_mail') . ' <strong>' . esc_html($n) . '</strong>, ' . esc_html(str_replace("\n", ', ', $a)) . '</li>';
+            $out .= '<li>' . self::t('rights_mail') . ' <strong>' . esc_html($n) . '</strong>, ' . esc_html(self::inline_address($a)) . '</li>';
         }
         $out .= '</ul>';
         $out .= '<p>' . self::t('rights_list') . '</p>';
@@ -153,21 +156,13 @@ class CCRGPD_Shortcodes
 
     public static function rgpd_cookies()
     {
-        $out = '';
-        
-        // Utiliser le shortcode WP Consent si disponible pour lister les cookies
-        if (shortcode_exists('wpconsent_cookie_policy')) {
-            $out .= do_shortcode('[wpconsent_cookie_policy]');
-        } else {
-            // Fallback si WP Consent n'est pas installé
-            $out .= '<ul>';
-            $out .= '<li><strong>Google Analytics</strong> : _ga, _gid, _gat, mesure d\'audience (durée : 13 mois maximum)</li>';
-            $out .= '<li><strong>WordPress</strong> : wordpress_*, wp-settings-*, gestion de session utilisateur (durée : session)</li>';
-            $out .= '</ul>';
-            $out .= '<p>' . self::t('cookies_manage_text') . '</p>';
+        // Sans traceur soumis à consentement : un paragraphe qui le dit, jamais de liste inventée
+        if (!self::has_trackers()) {
+            return '<p>' . esc_html(self::cookies_none_text()) . '</p>';
         }
-        
-        return $out;
+
+        // WPConsent liste les cookies réellement déposés
+        return shortcode_exists('wpconsent_cookie_policy') ? do_shortcode('[wpconsent_cookie_policy]') : '';
     }
 
     // ==================== PAGES LÉGALES COMPLÈTES ====================
@@ -187,6 +182,8 @@ class CCRGPD_Shortcodes
         $forme_autre = get_option('client_forme_juridique_autre');
         $forme_display = ($forme === 'Autre' && $forme_autre) ? $forme_autre : (CCRGPD_Constants::FORMES_JURIDIQUES[$forme] ?? '');
         $u = home_url();
+
+        self::enqueue_front_style();
 
         ob_start();
 
@@ -256,15 +253,19 @@ class CCRGPD_Shortcodes
         $u = home_url();
         $rgpd = get_option('rgpd_settings', []);
         $forms = self::get_all_forms();
-        
+
         // Formulaires activés (jamais configuré = actif, comme dans [rgpd_mentions])
         $has_forms = false;
-        $has_turnstile = false;
         foreach ($forms as $id => $f) {
-            if (!self::is_form_enabled($rgpd, $id)) continue;
-            $has_forms = true;
-            if (!empty($f['turnstile'])) $has_turnstile = true;
+            if (self::is_form_enabled($rgpd, $id)) {
+                $has_forms = true;
+                break;
+            }
         }
+        $has_turnstile = self::has_turnstile($forms, $rgpd);
+        $has_trackers = self::has_trackers();
+
+        self::enqueue_front_style();
 
         ob_start();
 
@@ -279,7 +280,7 @@ class CCRGPD_Shortcodes
         echo '<div class="ccrgpd-section ccrgpd-section--donnees">';
         echo '<h2>' . esc_html(self::t('pc_data_collected')) . '</h2>';
         echo '<p>' . esc_html(self::t('pc_data_text1')) . '</p>';
-        echo '<p>' . esc_html(self::t('pc_data_text2')) . '</p>';
+        echo '<p>' . esc_html(self::t($has_trackers ? 'pc_data_text2' : 'pc_data_text2_none')) . '</p>';
         echo '<p>' . esc_html(self::t('pc_data_text3')) . '</p>';
         echo '</div>';
 
@@ -309,7 +310,14 @@ class CCRGPD_Shortcodes
         // === COOKIES ===
         echo '<div class="ccrgpd-section ccrgpd-section--cookies">';
         echo '<h2>' . esc_html(self::t('cookies_title')) . '</h2>';
-        
+
+        // Aucun traceur soumis à consentement : ni liste, ni réglages de navigateur à proposer
+        if (!$has_trackers) {
+            echo '<p>' . esc_html(self::cookies_none_text($has_turnstile)) . '</p>';
+            echo '</div>';
+            return ob_get_clean();
+        }
+
         echo '<h3>' . esc_html(self::t('cookies_info_title')) . '</h3>';
         echo '<p>' . esc_html(self::t('cookies_info_text')) . '</p>';
         
@@ -334,6 +342,63 @@ class CCRGPD_Shortcodes
     }
 
     // ==================== HELPERS ====================
+
+    /**
+     * Le site dépose-t-il des traceurs soumis à consentement ?
+     * Par défaut : oui si WPConsent est actif (il les liste), non sinon.
+     * add_filter('ccrgpd_has_trackers', '__return_true') force l'affichage d'origine sur un site sans WPConsent.
+     */
+    public static function has_trackers()
+    {
+        return (bool) apply_filters('ccrgpd_has_trackers', shortcode_exists('wpconsent_cookie_policy'));
+    }
+
+    /**
+     * Un formulaire actif utilise-t-il Cloudflare Turnstile ?
+     */
+    public static function has_turnstile($forms = null, $rgpd = null)
+    {
+        $forms = $forms ?? self::get_all_forms();
+        $rgpd = $rgpd ?? get_option('rgpd_settings', []);
+        foreach ($forms as $id => $f) {
+            if (!empty($f['turnstile']) && self::is_form_enabled($rgpd, $id)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Texte de la section Cookies quand aucun traceur n'est soumis à consentement.
+     * Avec Turnstile, la phrase « rien n'est lu sur votre terminal » serait fausse : variante dédiée.
+     */
+    public static function cookies_none_text($has_turnstile = null)
+    {
+        $has_turnstile = $has_turnstile ?? self::has_turnstile();
+        return self::t($has_turnstile ? 'cookies_none_text_antibot' : 'cookies_none_text');
+    }
+
+    /**
+     * Adresse sur une ligne. Gère les fins de ligne Windows : « Hugo\r\n75016 » donnait « Hugo , 75016 ».
+     */
+    public static function inline_address($address)
+    {
+        return preg_replace('/\s*\R\s*/u', ', ', trim((string) $address));
+    }
+
+    /**
+     * Liens des pages légales soulignés : sans soulignement, seule la couleur les distingue du texte (RGAA 10.6, WCAG 1.4.1).
+     * Style en ligne, chargé seulement sur les pages qui affichent une page légale.
+     */
+    private static function enqueue_front_style()
+    {
+        static $done = false;
+        if ($done || is_admin()) return;
+        $done = true;
+        wp_register_style('ccrgpd-front', false, [], CCRGPD_VERSION);
+        wp_enqueue_style('ccrgpd-front');
+        wp_add_inline_style('ccrgpd-front', '.ccrgpd-section :is(p, li) a{text-decoration:underline;text-underline-offset:.18em}');
+    }
 
     public static function t($key)
     {

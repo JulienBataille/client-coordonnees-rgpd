@@ -4,7 +4,7 @@ Plugin WordPress qui centralise les coordonnées d'un site et génère ses pages
 
 Développé pour industrialiser la production de sites vitrines : les coordonnées sont saisies une seule fois dans un écran d'administration, puis diffusées partout via des shortcodes. Un changement de numéro de téléphone se répercute sur l'ensemble du site sans toucher au contenu.
 
-**Version courante :** 4.3.1 · **WordPress :** 5.0+ · **PHP :** 7.4+
+**Version courante :** 4.3.2 · **WordPress :** 5.0+ · **PHP :** 7.4+
 
 ---
 
@@ -20,10 +20,13 @@ Mentions légales et politique de confidentialité produites à partir des donn�
 Saisie du SIRET dans l'administration, le plugin interroge l'API publique `recherche-entreprises.api.gouv.fr` et pré-remplit la raison sociale, l'adresse, la forme juridique et le SIREN. Le numéro de TVA intracommunautaire et le RCS sont calculés à partir du SIREN. Requête en AJAX, protégée par nonce.
 
 **Analyse des formulaires**
-Le plugin lit les formulaires Forminator et SureForms présents sur le site, classe chaque champ par catégorie de données personnelles, et génère la section correspondante de la politique de confidentialité : finalité du traitement, base légale et durée de conservation. Des valeurs par défaut sont proposées selon le type de formulaire détecté (contact, devis, candidature, newsletter), et restent modifiables.
+Le plugin lit les formulaires Forminator et SureForms présents sur le site, classe chaque champ par catégorie de données personnelles, et génère la section correspondante de la politique de confidentialité : données collectées, finalité du traitement, base légale et durée de conservation. Le type du champ (e-mail, téléphone, nom, adresse) prime sur son libellé. Des valeurs par défaut sont proposées selon le type de formulaire détecté (contact, devis, candidature, newsletter), et restent modifiables, y compris le texte des données collectées quand la détection se trompe.
 
 **Durées de conservation alignées sur Forminator**
 Pour un formulaire Forminator, la durée par défaut est « Selon Forminator » : la politique affiche la durée réellement appliquée par Forminator (réglage global ou propre au formulaire), avec l'anonymisation de l'adresse IP. Si une durée est saisie à la main, l'onglet RGPD signale les incohérences : conservation sans limite dans Forminator, ou Forminator qui conserve plus longtemps que la durée annoncée. Lecture seule : le plugin n'écrit jamais dans les réglages de Forminator.
+
+**Cookies : WPConsent ou aucun traceur**
+Avec WPConsent actif, la section Cookies de la politique reprend la liste de WPConsent. Sans WPConsent, le plugin considère que le site ne dépose aucun traceur soumis à consentement et le dit en une phrase, sans liste inventée ; la phrase sur les mesures d'audience des « Données collectées » est remplacée par les journaux techniques du serveur. À vérifier site par site avant de s'y fier (cookies, stockage du navigateur, appels vers d'autres domaines). Un site qui dépose des traceurs sans WPConsent peut forcer l'ancien affichage avec `add_filter('ccrgpd_has_trackers', '__return_true');`, mais il n'est de toute façon pas conforme.
 
 **Cloudflare Turnstile**
 Quand un formulaire Forminator utilise Turnstile (sans cookie, donc absent de la liste de WPConsent), la politique de confidentialité ajoute un paragraphe « Protection contre les robots » : données transmises à Cloudflare, base légale, transfert vers les États-Unis encadré par le Data Privacy Framework.
@@ -58,7 +61,7 @@ Le plugin se met à jour depuis ce dépôt, directement dans l'écran des extens
 |---|---|
 | `[rgpd_mentions]` | Mention de consentement, à placer sous un formulaire |
 | `[rgpd_droits]` | Rappel des droits de la personne concernée |
-| `[rgpd_cookies]` | Bloc d'information sur les cookies |
+| `[rgpd_cookies]` | Liste des cookies de WPConsent, ou phrase « aucun traceur » sans WPConsent |
 
 ### Pages légales
 
@@ -159,6 +162,15 @@ GPL v2 ou ultérieure, comme WordPress.
 ---
 
 ## Historique
+
+**4.3.2**
+- Correctif : sans WPConsent, la politique affichait une liste de cookies inventée (Google Analytics, cookies WordPress) et renvoyait vers un gestionnaire de consentement absent. La section Cookies dit maintenant qu'aucun traceur n'est utilisé, avec une variante quand Turnstile protège un formulaire. Filtre `ccrgpd_has_trackers` pour forcer l'ancien comportement.
+- Correctif : sans WPConsent, la phrase sur les mesures d'audience des « Données collectées » est remplacée par celle des journaux techniques du serveur.
+- Correctif : un champ e-mail libellé « Adresse professionnelle » était annoncé comme « adresse postale ». Le type du champ (e-mail, téléphone, nom, adresse) prime désormais sur le libellé, y compris pour SureForms.
+- Correctif : un champ « Pays » ou « Département ou pays » seul n'est plus annoncé comme « adresse postale ».
+- Correctif : une adresse saisie avec des fins de ligne Windows s'affichait « Victor Hugo , 75016 » dans « Exercer vos droits ».
+- Onglet RGPD : champ « Données collectées » par formulaire, pour remplacer le texte détecté quand l'analyse se trompe ou oublie un champ (vide : détection automatique, affichée en grisé).
+- Accessibilité : liens des pages légales soulignés (style en ligne chargé seulement sur les pages qui affichent une page légale), pour ne pas les distinguer par la seule couleur.
 
 **4.3.1**
 - Réglages de l'onglet RGPD (`rgpd_settings`) lisibles et modifiables par MCP via l'ability `matrys/option` du bridge MATRYS (filtre `matrys_bridge_option_whitelist`), avec le même nettoyage que l'écran de réglages.

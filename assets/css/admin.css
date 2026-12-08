@@ -162,6 +162,7 @@
 }
 .rgpd-config td { padding: 10px 0; }
 .rgpd-config input[type="text"],
+.rgpd-config textarea,
 .rgpd-config select { width: 100%; max-width: 400px; }
 
 /* Toggle Switch */

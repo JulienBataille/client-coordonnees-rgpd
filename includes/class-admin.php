@@ -52,6 +52,7 @@ class CCRGPD_Admin
                 $sanitized['forms'][$id] = [
                     'enabled' => !empty($config['enabled']),
                     'name_override' => sanitize_text_field($config['name_override'] ?? ''),
+                    'data_override' => sanitize_textarea_field($config['data_override'] ?? ''),
                     'purpose' => sanitize_text_field($config['purpose'] ?? ''),
                     'legal_basis' => sanitize_text_field($config['legal_basis'] ?? 'consent'),
                     'retention' => sanitize_text_field($config['retention'] ?? '3_years'),
@@ -393,6 +394,18 @@ class CCRGPD_Admin
                                         <tr>
                                             <th>Nom affiché</th>
                                             <td><input type="text" name="rgpd_settings[forms][<?php echo $id; ?>][name_override]" value="<?php echo esc_attr($config['name_override'] ?? ''); ?>" placeholder="<?php echo esc_attr($form['name']); ?>"></td>
+                                        </tr>
+                                        <tr>
+                                            <th>Données collectées</th>
+                                            <td>
+                                                <?php
+                                                $auto = !empty($form['analysis']['categories'])
+                                                    ? trim(wp_strip_all_tags(str_replace('<br>', "\n", CCRGPD_Form_Analyzer::generateLegalText($form['analysis']))))
+                                                    : '';
+                                                ?>
+                                                <textarea name="rgpd_settings[forms][<?php echo esc_attr($id); ?>][data_override]" rows="3" placeholder="<?php echo esc_attr($auto); ?>"><?php echo esc_textarea($config['data_override'] ?? ''); ?></textarea>
+                                                <p class="description">Vide : texte détecté automatiquement (affiché en grisé). À remplir quand la détection se trompe ou oublie un champ.</p>
+                                            </td>
                                         </tr>
                                         <tr>
                                             <th>Finalité</th>

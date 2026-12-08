@@ -171,6 +171,7 @@ class CCRGPD_Constants
             'pc_data_collected' => 'Données collectées',
             'pc_data_text1' => 'Nous nous engageons à ne collecter que le minimum de données nécessaires au bon fonctionnement du service fourni par ce site internet. Le caractère obligatoire ou facultatif des données collectées vous est signalé au moment de leur saisie.',
             'pc_data_text2' => 'Certaines données sont collectées automatiquement du fait de vos actions sur le site afin d\'effectuer des mesures d\'audience ou sont nécessaires à la prévention et la résolution d\'incidents techniques.',
+            'pc_data_text2_none' => 'Certaines données techniques (adresse IP, type de navigateur, pages consultées) sont enregistrées automatiquement par le serveur d\'hébergement, pour la sécurité du site et la résolution d\'incidents techniques.',
             'pc_data_text3' => 'Les données sont conservées pendant toute la durée d\'utilisation du service puis sont archivées pour une durée supplémentaire en lien avec les durées de prescription et de conservation légale.',
             
             // Politique de confidentialité - Traitements
@@ -207,6 +208,8 @@ class CCRGPD_Constants
             'cookies_manage_text' => 'Vous pouvez gérer vos préférences de cookies à tout moment en utilisant notre gestionnaire de consentement.',
             'cookies_manage_button' => 'Gérer mes préférences cookies',
             'cookies_browser_text' => 'Pour plus d\'informations sur la gestion des cookies selon votre navigateur :',
+            'cookies_none_text' => 'Le présent site n\'utilise aucun cookie ni autre traceur de mesure d\'audience, de publicité ou de réseau social : aucune information n\'est déposée ni lue sur votre terminal pendant votre navigation. Seul l\'espace d\'administration, réservé à l\'éditeur du site, utilise des cookies techniques indispensables à la connexion.',
+            'cookies_none_text_antibot' => 'Le présent site n\'utilise aucun cookie ni autre traceur de mesure d\'audience, de publicité ou de réseau social. Sur les pages qui comportent un formulaire, le service de protection contre les robots (Cloudflare Turnstile) analyse les caractéristiques techniques de votre navigateur pour distinguer un visiteur humain d\'un robot : ce traitement est décrit dans la section « Protection contre les robots ». L\'espace d\'administration, réservé à l\'éditeur du site, utilise des cookies techniques indispensables à la connexion.',
             
             // Labels
             'email' => 'Email',
@@ -237,6 +240,7 @@ class CCRGPD_Constants
             'pc_data_collected' => 'Data Collected',
             'pc_data_text1' => 'We are committed to collecting only the minimum data necessary for the proper functioning of the service provided by this website. Whether data is mandatory or optional is indicated at the time of entry.',
             'pc_data_text2' => 'Some data is automatically collected as a result of your actions on the site for audience measurement purposes or is necessary for the prevention and resolution of technical incidents.',
+            'pc_data_text2_none' => 'Some technical data (IP address, browser type, pages visited) is automatically recorded by the hosting server for site security and technical troubleshooting.',
             'pc_data_text3' => 'Data is retained for the duration of service use and then archived for an additional period in accordance with legal prescription and retention requirements.',
             'pc_treatments' => 'Personal Data Processing',
             'pc_table_data' => 'Data collected',
@@ -265,6 +269,8 @@ class CCRGPD_Constants
             'cookies_manage_text' => 'You can manage your cookie preferences at any time using our consent manager.',
             'cookies_manage_button' => 'Manage my cookie preferences',
             'cookies_browser_text' => 'For more information about cookie management in your browser:',
+            'cookies_none_text' => 'This site does not use any cookies or other trackers for audience measurement, advertising or social media: no information is stored on or read from your device while you browse. Only the administration area, reserved for the site publisher, uses technical cookies that are strictly necessary for logging in.',
+            'cookies_none_text_antibot' => 'This site does not use any cookies or other trackers for audience measurement, advertising or social media. On pages with a form, the bot protection service (Cloudflare Turnstile) analyses technical characteristics of your browser to tell a human visitor from a bot: this processing is described in the "Protection against bots" section. The administration area, reserved for the site publisher, uses technical cookies that are strictly necessary for logging in.',
             'email' => 'Email',
             'tel' => 'Phone',
         ],
