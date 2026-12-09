@@ -4,7 +4,7 @@ Plugin WordPress qui centralise les coordonnées d'un site, génère ses pages l
 
 Développé pour industrialiser la production de sites vitrines : les coordonnées sont saisies une seule fois dans un écran d'administration, puis diffusées partout via des shortcodes. Un changement de numéro de téléphone se répercute sur l'ensemble du site sans toucher au contenu.
 
-**Version courante :** 5.0.0 · **WordPress :** 5.3+ (ability MCP : 6.9+), testé sur 7.2 · **PHP :** 7.4+
+**Version courante :** 5.1.0 · **WordPress :** 5.3+ (ability MCP : 6.9+), testé sur 7.2 · **PHP :** 7.4+
 
 ---
 
@@ -21,6 +21,9 @@ Mentions légales, politique de confidentialité et déclaration d'accessibilit�
 
 **Coordonnées de l'agence centralisées**
 Les coordonnées MATRYS et l'identité de l'hébergeur « Infrastructure MATRYS » sont lues dans les constantes du plugin : une correction se propage à tout le parc par la mise à jour. La base ne garde qu'une surcharge propre au site.
+
+**Hébergement MATRYS vérifié par le DNS**
+En mode « Infrastructure MATRYS », le plugin contrôle chaque jour l'enregistrement A du domaine du site. Tant qu'il pointe sur l'IP de Matrys-Tech (`217.182.252.137`, modifiable par le filtre `ccrgpd_matrys_ips`), MATRYS est publié comme hébergeur. S'il pointe ailleurs, les mentions légales affichent « Hébergeur à renseigner » et l'onglet Conformité lève une erreur jusqu'à ce que l'hébergeur réel soit choisi : un site parti chez un autre hébergeur n'annonce plus MATRYS à tort. Un échec de résolution, une IP privée, le proxy Cloudflare ou un site local donnent « indéterminé » et ne changent rien ; un départ n'est retenu qu'après deux contrôles concordants à une heure d'intervalle, ou un clic sur « Vérifier maintenant ». Le DNS n'est jamais interrogé pendant l'affichage d'une page. Le plugin reste entièrement fonctionnel hors de l'infrastructure MATRYS.
 
 **Recherche SIRET automatique**
 Saisie du SIRET dans l'administration, le plugin interroge l'API publique `recherche-entreprises.api.gouv.fr` et pré-remplit la raison sociale, l'adresse, la forme juridique, le SIREN et le profil. Le numéro de TVA intracommunautaire est calculé à partir du SIREN. Le greffe du RCS n'est déduit que dans les départements qui n'en comptent qu'un (choix explicite dans les Landes, les Pyrénées-Atlantiques, la Gironde...), et aucun RCS n'est proposé pour une entreprise individuelle.
@@ -197,6 +200,7 @@ includes/
   class-scanner.php             Scanner local : pages servies, conteneurs GTM, reprise du scan WPConsent
   class-wpconsent.php           Inventaire WPConsent, ajout des balises GTM manquantes, pages de son scan
   class-versions.php            Versions des pages légales : empreinte, archive, date de mise à jour
+  class-hosting.php             Hébergement Matrys-Tech vérifié par l'enregistrement A du domaine
   class-processors.php          Registre des sous-traitants, transferts hors UE
   class-form-analyzer.php       Lecture Forminator/SureForms, classification des champs, suggestions
   class-form-usage.php          Où chaque formulaire est intégré
@@ -235,6 +239,11 @@ GPL v2 ou ultérieure, comme WordPress.
 ---
 
 ## Historique
+
+**5.1.0**
+- Nouveau : en mode « Infrastructure MATRYS », l'hébergeur est vérifié chaque jour par l'enregistrement A du domaine. Domaine qui ne pointe plus sur Matrys-Tech : « Hébergeur à renseigner » dans les mentions légales et le registre des sous-traitants, erreur dans l'onglet Conformité, au lieu d'annoncer MATRYS à tort. Résultat indéterminé (DNS en échec, IP privée, Cloudflare, site local) sans effet ; changement retenu après deux contrôles concordants ou un contrôle manuel.
+- Nouveau : alerte quand le domaine pointe sur Matrys-Tech alors qu'un autre hébergeur est déclaré.
+- Nouveau : bouton « Vérifier maintenant » dans l'onglet Agence & hébergeur ; état de la détection dans l'ability `ccrgpd/status` (clé `hosting`) ; filtre `ccrgpd_matrys_ips`.
 
 **5.0.0**
 - Correctif : `[client_tel]` produisait un lien faux pour un numéro saisi au format international (`+33 5 58...` donnait `tel:+3333558...`, idem pour `0033...` et `+33 (0)5...`). Normalisation unique pour les liens et le Knowledge Graph, 0 initial conservé pour l'Italie, numéros courts (1007) gérés.

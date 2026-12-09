@@ -26,6 +26,7 @@ class CCRGPD_Plugin
         CCRGPD_Scanner::register();
         CCRGPD_WPConsent::register();
         CCRGPD_Versions::register();
+        CCRGPD_Hosting::register();
 
         foreach (self::displayed_options() as $option) {
             add_action('update_option_' . $option, [__CLASS__, 'schedule_page_cache_flush'], 10, 0);
@@ -144,6 +145,7 @@ class CCRGPD_Plugin
     {
         CCRGPD_Scanner::unschedule();
         CCRGPD_Versions::unschedule();
+        CCRGPD_Hosting::unschedule();
         wp_clear_scheduled_hook(CCRGPD_WPConsent::SYNC_EVENT);
     }
 

@@ -10,6 +10,13 @@ class CCRGPD_Constants
     /** Version du schéma des réglages (migrations de CCRGPD_Plugin::maybe_upgrade) */
     public const DB_VERSION = 5;
 
+    /**
+     * IP publiques de l'infrastructure Matrys-Tech (Nginx Proxy Manager), cible de l'enregistrement A
+     * des domaines du parc. Mode d'hébergement « matrys » publié seulement si le domaine y pointe
+     * (CCRGPD_Hosting). Modifiable sans nouvelle version par le filtre ccrgpd_matrys_ips.
+     */
+    public const MATRYS_IPS = ['217.182.252.137'];
+
     public const COUNTRIES = [
         'FR' => ['name' => 'France', 'code' => '+33'],
         'BE' => ['name' => 'Belgique', 'code' => '+32'],
@@ -113,7 +120,7 @@ class CCRGPD_Constants
      */
     public const HOSTS = [
         'matrys' => [
-            'label' => 'Infrastructure MATRYS (valeurs centralisées dans le plugin)',
+            'label' => 'Infrastructure MATRYS (vérifiée par le DNS, valeurs centralisées dans le plugin)',
             'name' => 'Agence de communication MATRYS',
             'address' => "28 rue Victor Hugo\n40400 Tartas\nFrance",
             'tel' => '05 58 73 41 57',
@@ -240,6 +247,7 @@ class CCRGPD_Constants
             'ml_realisation' => 'Réalisation',
             'ml_host' => 'Hébergement',
             'ml_host_intro' => 'Le site est hébergé par :',
+            'ml_host_missing' => 'Hébergeur à renseigner.',
 
             // Mentions légales - Médiation
             'ml_mediation' => 'Médiation de la consommation',
@@ -430,6 +438,7 @@ class CCRGPD_Constants
             'ml_realisation' => 'Design',
             'ml_host' => 'Hosting',
             'ml_host_intro' => 'The website is hosted by:',
+            'ml_host_missing' => 'Hosting provider to be specified.',
             'ml_mediation' => 'Consumer mediation',
             'ml_mediation_text' => 'In accordance with Articles L.612-1 et seq. of the French Consumer Code, if a dispute could not be settled following a written complaint to our services, you may refer it free of charge to the consumer mediator we are registered with:',
             'ml_intellectual' => 'Intellectual Property',

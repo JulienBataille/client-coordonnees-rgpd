@@ -816,19 +816,34 @@ class CCRGPD_Shortcodes
         }
         $h = CCRGPD_Constants::HOSTS[$mode] ?? CCRGPD_Constants::HOSTS['matrys'];
         $h['mode'] = isset(CCRGPD_Constants::HOSTS[$mode]) ? $mode : 'matrys';
+        // Mode MATRYS mais le domaine pointe ailleurs : on ne publie pas MATRYS comme hébergeur
+        if ($h['mode'] === 'matrys' && CCRGPD_Hosting::is_external()) {
+            return [
+                'mode' => 'matrys',
+                'missing' => true,
+                'name' => '',
+                'address' => '',
+                'tel' => '',
+                'url' => '',
+                'country' => 'FR',
+            ];
+        }
         return $h;
     }
 
     /** L'hébergeur est-il l'agence affichée en « Réalisation » ? (un seul bloc « Réalisation et hébergement ») */
     public static function host_is_agency($host)
     {
-        return $host['mode'] === 'matrys'
+        return $host['mode'] === 'matrys' && empty($host['missing'])
             && CCRGPD_Settings::same($host['name'], CCRGPD_Settings::get('matrys_name'))
             && CCRGPD_Settings::same($host['tel'], CCRGPD_Settings::get('matrys_tel'));
     }
 
     private static function host_block($h)
     {
+        if (!empty($h['missing'])) {
+            return '<div class="ccrgpd-host ccrgpd-host--missing"><em>' . esc_html(self::t('ml_host_missing')) . '</em></div>';
+        }
         $out = '<div class="ccrgpd-host"><strong>' . esc_html($h['name']) . '</strong>';
         if (!empty($h['address'])) $out .= '<br>' . nl2br(esc_html(trim($h['address'])));
         if (!empty($h['tel'])) $out .= '<br>' . self::t('tel') . ' : ' . esc_html($h['tel']);

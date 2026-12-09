@@ -245,6 +245,11 @@ class CCRGPD_Admin
                 <input type="hidden" name="ccrgpd_tab" value="tab-conformite">
                 <?php wp_nonce_field('ccrgpd_rescan'); ?>
             </form>
+            <!-- Contrôle DNS de l'hébergement, appelé par le bouton form="ccrgpd-host-check" -->
+            <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" id="ccrgpd-host-check">
+                <input type="hidden" name="action" value="ccrgpd_host_check">
+                <?php wp_nonce_field('ccrgpd_host_check'); ?>
+            </form>
             <!-- Ajout d'un service à WPConsent, appelé par les boutons form="ccrgpd-wpconsent-add" name="key" -->
             <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" id="ccrgpd-wpconsent-add">
                 <input type="hidden" name="action" value="ccrgpd_wpconsent_add">
@@ -566,9 +571,16 @@ class CCRGPD_Admin
                 ?>
                 </tbody>
             </table>
-            <?php if ($mode !== 'custom') : ?>
+            <?php if (!empty($host['missing'])) : ?>
+                <p class="description"><strong>Publié : « <?php echo esc_html(CCRGPD_Shortcodes::t('ml_host_missing')); ?> »</strong> Le domaine ne pointe plus sur l'infrastructure Matrys-Tech : choisissez l'hébergeur réel ci-dessus.</p>
+            <?php elseif ($mode !== 'custom') : ?>
                 <p class="description">Publié : <strong><?php echo esc_html($host['name']); ?></strong>, <?php echo esc_html(CCRGPD_Shortcodes::inline_address($host['address'])); ?>, tél. <?php echo esc_html($host['tel']); ?></p>
             <?php endif; ?>
+            <p class="description">
+                <?php echo esc_html(CCRGPD_Hosting::summary()); ?>
+                IP Matrys-Tech attendue : <?php echo esc_html(implode(', ', CCRGPD_Hosting::matrys_ips())); ?>.
+                <button type="submit" class="button button-small" form="ccrgpd-host-check">Vérifier maintenant</button>
+            </p>
         </div>
         <?php
     }

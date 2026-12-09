@@ -52,7 +52,7 @@ class CCRGPD_Processors
     {
         $host = CCRGPD_Shortcodes::host();
         return [
-            'name' => $host['name'] ?: '-',
+            'name' => $host['name'] ?: (!empty($host['missing']) ? CCRGPD_Shortcodes::t('ml_host_missing') : '-'),
             'country' => ($host['country'] ?? 'FR') === 'FR' ? 'EU' : ($host['country'] ?? 'EU'),
             'role' => 'Hébergement du site et des données',
             'role_en' => 'Website and data hosting',

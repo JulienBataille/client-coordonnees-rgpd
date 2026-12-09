@@ -82,6 +82,16 @@ class CCRGPD_Checks
         if ($host['mode'] === 'custom' && (!$host['name'] || !$host['address'] || !$host['tel'])) {
             $add('error', 'agence', 'host', 'Hébergeur saisi à la main incomplet : nom, adresse et téléphone sont obligatoires (LCEN).');
         }
+        $dns = CCRGPD_Hosting::state();
+        if (!empty($host['missing'])) {
+            $add('error', 'agence', 'host_external', sprintf('Le domaine %s pointe sur %s, hors de l\'infrastructure Matrys-Tech : les mentions légales affichent « Hébergeur à renseigner ». Choisissez l\'hébergeur réel dans l\'onglet Agence & hébergeur (LCEN).', $dns['domain'], implode(', ', $dns['ips']) ?: 'une autre adresse'));
+        } elseif ($host['mode'] === 'matrys' && $dns['pending'] === 'external') {
+            $add('warning', 'agence', 'host_pending', sprintf('Le domaine %s semble ne plus pointer sur Matrys-Tech (%s). Second contrôle prévu dans l\'heure avant de retirer MATRYS des mentions légales.', $dns['domain'], implode(', ', $dns['ips'])));
+        } elseif ($host['mode'] === 'matrys' && $dns['checked'] && $dns['last'] === 'unknown') {
+            $add('info', 'agence', 'host_unknown', 'Hébergement non vérifiable par le DNS : ' . $dns['reason'] . ' MATRYS reste affiché comme hébergeur.');
+        } elseif ($host['mode'] !== 'matrys' && $dns['status'] === 'matrys') {
+            $add('warning', 'agence', 'host_is_matrys', sprintf('Le domaine %s pointe sur l\'infrastructure Matrys-Tech, mais l\'hébergeur déclaré est « %s ». À vérifier.', $dns['domain'], $host['name'] ?: 'non renseigné'));
+        }
 
         // ---------- Accessibilité ----------
         $ecommerce = class_exists('WooCommerce') || defined('SURECART_PLUGIN_FILE') || class_exists('SureCart');
@@ -340,6 +350,7 @@ class CCRGPD_Checks
             'counts' => self::counts($checks),
             'checks' => $checks,
             'pages' => $pages,
+            'hosting' => array_merge(['mode' => CCRGPD_Settings::get('ccrgpd_host_mode'), 'published' => CCRGPD_Processors::host_entry()['name']], CCRGPD_Hosting::status()),
             'consent_manager' => CCRGPD_Trackers::has_cmp() ? 'wpconsent' : null,
             'cookies_situation' => CCRGPD_Trackers::situation(),
             'trackers_source' => CCRGPD_Trackers::source(),
