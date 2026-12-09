@@ -63,7 +63,7 @@ class CCRGPD_SEOPress
     ];
 
     /** Options du plugin qui déclenchent une synchronisation */
-    private const SOURCE_OPTIONS = ['client_raison_sociale', 'client_email', 'client_tel', 'client_country', 'client_address', 'client_address_siege', 'client_tva'];
+    private const SOURCE_OPTIONS = ['client_raison_sociale', 'client_email', 'client_tel', 'client_country', 'client_address', 'client_address_siege', 'client_tva', 'client_gbp_url'];
 
     private static $sync_scheduled = false;
 
@@ -167,22 +167,10 @@ class CCRGPD_SEOPress
         ];
     }
 
-    /** Téléphone au format international (+33558734157) */
+    /** Téléphone au format international (+33558734157) : même normalisation que [client_tel] */
     public static function phone_international($tel, $country = 'FR')
     {
-        $tel = trim((string) $tel);
-        if ($tel === '') {
-            return '';
-        }
-        $digits = preg_replace('/\D/', '', $tel);
-        if (strpos($tel, '+') === 0) {
-            return '+' . $digits;
-        }
-        if (strpos($digits, '00') === 0) {
-            return '+' . substr($digits, 2);
-        }
-        $code = CCRGPD_Constants::COUNTRIES[$country]['code'] ?? '+33';
-        return $code . preg_replace('/^0/', '', $digits);
+        return CCRGPD_Phone::e164($tel, $country);
     }
 
     /** Taille minimale d'un logo d'organisation selon Google */
@@ -283,13 +271,37 @@ class CCRGPD_SEOPress
         return true;
     }
 
-    /** Synchronisation des champs d'identité (si activée) */
+    /** Synchronisation des champs d'identité (si activée), fiche Google ajoutée aux profils liés (sameAs) */
     public static function sync_identity()
     {
         if (!self::is_compatible() || !self::is_sync_enabled()) {
             return false;
         }
-        return self::write(self::identity_values());
+        $values = self::identity_values();
+        $extra = self::extra_with_gbp(self::current()['seopress_social_accounts_extra'] ?? '');
+        if ($extra !== null) {
+            $values['seopress_social_accounts_extra'] = $extra;
+        }
+        return self::write($values);
+    }
+
+    /**
+     * Ajoute l'URL de la fiche Google aux « Autres profils » de SEOPress si elle n'y est pas.
+     *
+     * @return string|null Nouvelle liste, ou null si rien à changer
+     */
+    public static function extra_with_gbp($extra)
+    {
+        $gbp = trim((string) get_option('client_gbp_url', ''));
+        if ($gbp === '') {
+            return null;
+        }
+        $lines = array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', (string) $extra))));
+        if (in_array($gbp, $lines, true)) {
+            return null;
+        }
+        $lines[] = $gbp;
+        return implode("\n", $lines);
     }
 
     /** Plusieurs options enregistrées dans la même requête : une seule synchronisation, en fin de requête */
@@ -378,6 +390,10 @@ class CCRGPD_SEOPress
         // Identité : depuis les Coordonnées si synchronisé, sinon depuis le formulaire
         if ($settings['sync']) {
             $values = array_merge($values, self::identity_values());
+            $extra = self::extra_with_gbp($values['seopress_social_accounts_extra'] ?? (self::current()['seopress_social_accounts_extra'] ?? ''));
+            if ($extra !== null) {
+                $values['seopress_social_accounts_extra'] = $extra;
+            }
         } else {
             foreach (array_keys(self::IDENTITY_FIELDS) as $key) {
                 if (array_key_exists($key, $post)) {

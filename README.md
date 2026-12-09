@@ -1,38 +1,78 @@
 # Coordonnées & RGPD
 
-Plugin WordPress qui centralise les coordonnées d'un site et génère ses pages légales conformes LCEN/RGPD.
+Plugin WordPress qui centralise les coordonnées d'un site, génère ses pages légales (LCEN, RGPD, Code de la consommation, accessibilité) et contrôle leur cohérence avec ce que le site fait réellement.
 
 Développé pour industrialiser la production de sites vitrines : les coordonnées sont saisies une seule fois dans un écran d'administration, puis diffusées partout via des shortcodes. Un changement de numéro de téléphone se répercute sur l'ensemble du site sans toucher au contenu.
 
-**Version courante :** 4.3.2 · **WordPress :** 5.0+ · **PHP :** 7.4+
+**Version courante :** 5.0.0 · **WordPress :** 5.3+ (ability MCP : 6.9+), testé sur 7.2 · **PHP :** 7.4+
 
 ---
 
 ## Ce que fait le plugin
 
 **Centralisation des coordonnées**
-Téléphone, email, adresse d'établissement, adresse de siège, forme juridique, SIRET, TVA, RCS, directeur de publication, hébergeur. Saisi une fois, réutilisé partout.
+Téléphones (deux), email, adresses, horaires d'ouverture, fiche Google, forme juridique, SIRET, TVA, RCS, directeur de publication, hébergeur. Saisi une fois, réutilisé partout. Les liens `tel:` sont normalisés quelle que soit la saisie (`05 58...`, `+33 5 58...`, `0033...`, `+33 (0)5...`).
+
+**Profil de structure**
+Société commerciale, artisan, profession libérale ou réglementée, association, collectivité, plus une case « vend à des particuliers ». Le profil décide des mentions publiées (immatriculation au RNE pour un artisan, capital, RNA, DPO, médiation) et des contrôles.
 
 **Génération des pages légales**
-Mentions légales et politique de confidentialité produites à partir des données saisies, avec les mentions imposées par la LCEN et le RGPD. Le texte s'adapte à la forme juridique de la structure.
+Mentions légales, politique de confidentialité et déclaration d'accessibilité produites à partir des données saisies. Sections conditionnelles : profession réglementée, médiation de la consommation, réalisation et hébergement séparés quand l'hébergeur n'est pas l'agence, crédits, DPO, transferts hors Union européenne. Date « Dernière mise à jour » tenue automatiquement.
+
+**Coordonnées de l'agence centralisées**
+Les coordonnées MATRYS et l'identité de l'hébergeur « Infrastructure MATRYS » sont lues dans les constantes du plugin : une correction se propage à tout le parc par la mise à jour. La base ne garde qu'une surcharge propre au site.
 
 **Recherche SIRET automatique**
-Saisie du SIRET dans l'administration, le plugin interroge l'API publique `recherche-entreprises.api.gouv.fr` et pré-remplit la raison sociale, l'adresse, la forme juridique et le SIREN. Le numéro de TVA intracommunautaire et le RCS sont calculés à partir du SIREN. Requête en AJAX, protégée par nonce.
+Saisie du SIRET dans l'administration, le plugin interroge l'API publique `recherche-entreprises.api.gouv.fr` et pré-remplit la raison sociale, l'adresse, la forme juridique, le SIREN et le profil. Le numéro de TVA intracommunautaire est calculé à partir du SIREN. Le greffe du RCS n'est déduit que dans les départements qui n'en comptent qu'un (choix explicite dans les Landes, les Pyrénées-Atlantiques, la Gironde...), et aucun RCS n'est proposé pour une entreprise individuelle.
 
 **Analyse des formulaires**
-Le plugin lit les formulaires Forminator et SureForms présents sur le site, classe chaque champ par catégorie de données personnelles, et génère la section correspondante de la politique de confidentialité : données collectées, finalité du traitement, base légale et durée de conservation. Le type du champ (e-mail, téléphone, nom, adresse) prime sur son libellé. Des valeurs par défaut sont proposées selon le type de formulaire détecté (contact, devis, candidature, newsletter), et restent modifiables, y compris le texte des données collectées quand la détection se trompe.
+Le plugin lit les formulaires Forminator et SureForms, classe chaque champ par catégorie de données personnelles, et génère la section correspondante de la politique de confidentialité : données collectées, finalité, base légale (dont mesures précontractuelles et mission d'intérêt public), durée de conservation (dont durée libre), destinataires et sous-traitants. Il signale les formulaires intégrés nulle part et ceux dont la base « consentement » n'a pas de case de consentement.
+
+**Mention sous formulaire**
+`[rgpd_form id="forminator_12"]`, ou injection automatique sous le formulaire, génère la mention d'information (première couche) depuis la même configuration que la politique : plus de texte tapé à la main qui contredit la politique.
+
+**Traitements hors formulaire**
+Newsletter inscrite par un formulaire Brevo, réservation ou prise de rendez-vous sur un outil externe, messagerie de la fiche Google : saisis dans l'onglet RGPD (modèles prêts à l'emploi), publiés dans le tableau des traitements.
+
+**Sous-traitants et transferts**
+Registre des sous-traitants pré-rempli avec la stack (hébergeur, Brevo, OVH, Cloudflare, Google, Meta...), détection (clé Brevo, relais SMTP dont Post SMTP, Turnstile, paiements), sélection par formulaire. Les éditeurs des traceurs publiés (Google, Meta, Microsoft...) sont listés d'office : ils suivent l'inventaire WPConsent, sans case à cocher. La politique publie « Destinataires et sous-traitants » et « Transferts hors de l'Union européenne » avec leurs garanties.
 
 **Durées de conservation alignées sur Forminator**
-Pour un formulaire Forminator, la durée par défaut est « Selon Forminator » : la politique affiche la durée réellement appliquée par Forminator (réglage global ou propre au formulaire), avec l'anonymisation de l'adresse IP. Si une durée est saisie à la main, l'onglet RGPD signale les incohérences : conservation sans limite dans Forminator, ou Forminator qui conserve plus longtemps que la durée annoncée. Lecture seule : le plugin n'écrit jamais dans les réglages de Forminator.
+« Selon Forminator » affiche la durée réellement appliquée (réglage global ou propre au formulaire), avec l'anonymisation de l'adresse IP. Les incohérences sont signalées. Lecture seule : le plugin n'écrit jamais dans les réglages de Forminator.
 
-**Cookies : WPConsent ou aucun traceur**
-Avec WPConsent actif, la section Cookies de la politique reprend la liste de WPConsent. Sans WPConsent, le plugin considère que le site ne dépose aucun traceur soumis à consentement et le dit en une phrase, sans liste inventée ; la phrase sur les mesures d'audience des « Données collectées » est remplacée par les journaux techniques du serveur. À vérifier site par site avant de s'y fier (cookies, stockage du navigateur, appels vers d'autres domaines). Un site qui dépose des traceurs sans WPConsent peut forcer l'ancien affichage avec `add_filter('ccrgpd_has_trackers', '__return_true');`, mais il n'est de toute façon pas conforme.
+**Cookies et traceurs : WPConsent, source unique**
+Ce qui est publié et ce qui est détecté sont deux choses distinctes.
+- Publié : l'inventaire de WPConsent (ses services et cookies, ce que la bannière gère). La section Cookies, le Consent Mode et les sous-traitants des traceurs en découlent. Sans WPConsent : la liste déclarée dans l'onglet Cookies & traceurs. Règle MATRYS : un traceur, c'est WPConsent.
+- Détecté : extensions (GTM4WP, PixelYourSite, Site Kit, MonsterInsights, Matomo, WooCommerce), contenus publiés (YouTube, Vimeo, cartes Google, Calendly, contenus Facebook et Instagram, scripts), mises en page Astra, widgets, code injecté, scanner et conteneurs GTM. La détection ne publie rien : elle produit des écarts.
+- Écarts : « détecté, absent de WPConsent » en erreur, avec un bouton « Ajouter à WPConsent » ; « listé dans WPConsent, jamais vu » en information seulement, et uniquement si le dernier scan est récent, complet, sans page en erreur et avec tous les conteneurs GTM lus. Rien n'est jamais retiré de WPConsent.
+- Balises GTM : le scanner de WPConsent ne voit pas GA4, Google Ads, Meta, Clarity... quand ils passent par GTM. Si le réglage « Auto-Update Services » de WPConsent est actif, ce que le conteneur déclenche lui est ajouté après chaque scan, par sa propre méthode (`auto_configure_services`) et avec les définitions de sa bibliothèque (catégorie, cookies, durées) ; sinon par le bouton. Ajout seulement.
+- Pages du scan WPConsent : par défaut il ne scanne que l'accueil ; le plugin y ajoute les pages à formulaire, les pages légales et celles où un contenu intégré est détecté (filtre `wpconsent_get_option_manual_scan_pages`).
+
+Selon la situation, la section Cookies publie : l'inventaire WPConsent avec le mode de consentement Google et le bouton de retrait ; la phrase « aucun traceur », à confirmer par une case « Vérifié » ; Matomo exempté seul avec son module d'opposition ; la liste déclarée sans gestionnaire de consentement (erreur bloquante) ; un texte général quand des traceurs sont détectés sans être ni déclarés ni gérés (erreur bloquante, jamais « aucun traceur »).
+
+**Versions des pages légales**
+La date « Dernière mise à jour » suit le texte réellement publié : une empreinte du rendu (balises et ordre ignorés) est comparée après chaque modification de réglage, chaque scan, chaque changement dans WPConsent et une fois par jour. Quand le texte change, la version est archivée (30 par page, consultables dans l'onglet Outils), la date avance et la page est purgée du cache (W3 Total Cache, WP Rocket). Preuve de ce qui était en ligne à une date donnée.
+
+**Scanner du site, local**
+Le site charge ses propres pages comme un visiteur anonyme (accueil, pages qui portent un formulaire, pages légales, contenus récents, pages ajoutées à la main, 15 au plus) et analyse ce qu'elles chargent : scripts, iframes, images, feuilles de style, domaines tiers, cookies posés par le serveur. Chaque conteneur Google Tag Manager trouvé est téléchargé et lu balise par balise (balise Google et événements GA4, Google Ads et Conversion Linker, Microsoft Advertising, LinkedIn, Hotjar, HTML personnalisé, modèles de la galerie d'après leurs permissions), avec l'état de consentement par défaut. Les résultats du dernier scan de WPConsent sont repris quand il est actif. Contrairement à WPConsent, qui envoie le HTML de chaque page à son serveur pour l'analyser, tout reste sur le site. Scan manuel avec progression, scan automatique chaque semaine (WP-Cron), scan à la demande par l'ability MCP. Signale aussi les polices Google chargées à distance, Google reCAPTCHA, les émojis WordPress, Gravatar et les domaines tiers non identifiés. Limite : le JavaScript n'est pas exécuté ; un cookie posé par un script ne se voit que dans un vrai navigateur.
 
 **Cloudflare Turnstile**
-Quand un formulaire Forminator utilise Turnstile (sans cookie, donc absent de la liste de WPConsent), la politique de confidentialité ajoute un paragraphe « Protection contre les robots » : données transmises à Cloudflare, base légale, transfert vers les États-Unis encadré par le Data Privacy Framework.
+Quand un formulaire Forminator utilise Turnstile, la politique ajoute un paragraphe « Protection contre les robots ».
+
+**Accessibilité**
+État de conformité, audit, taux, non-conformités, dérogations, contact, schéma pluriannuel. `[mention_accessibilite]` pour le pied de page, `[declaration_accessibilite]` pour la page. Voies de recours vers le Défenseur des droits pour une collectivité.
 
 **Données structurées via SEOPress**
-L'onglet SEO écrit dans le Knowledge Graph de SEOPress (9.8 minimum) au lieu de produire un JSON-LD concurrent : type d'entité (LocalBusiness, NGO, Organization...), nom, description, logo, réseaux sociaux. Les champs d'identité (raison sociale, téléphone au format international, e-mail, TVA, adresse découpée en rue, code postal et ville) sont synchronisés automatiquement depuis les onglets Coordonnées et Juridique à chaque enregistrement. Seules ces clés sont modifiées, les autres réglages de SEOPress restent intacts, et la page d'accueil est purgée dans W3 Total Cache.
+L'onglet SEO écrit dans le Knowledge Graph de SEOPress (9.8 minimum) au lieu de produire un JSON-LD concurrent. Identité synchronisée depuis les onglets Coordonnées et Juridique, fiche Google ajoutée aux profils liés (sameAs). Les horaires sont exposés au thème par `ccrgpd_opening_hours_schema()`.
+
+**Contrôles de conformité**
+Onglet « Conformité » (erreurs, avertissements, informations, compteur dans le menu) : pages légales absentes ou non déclarées, identité incomplète, médiateur manquant pour une clientèle de particuliers, DPO manquant pour une collectivité, accessibilité, traceurs sans consentement, durées incohérentes, sous-traitants détectés non déclarés, Knowledge Graph.
+
+**Audit du parc par MCP**
+Ability `ccrgpd/status` (Abilities API, exposée par le MCP Adapter, administrateurs) et route `GET /wp-json/ccrgpd/v1/status` : tout l'état de conformité du site en JSON, résultat du dernier scan compris. Option `scan` : relance le scan avant de répondre (40 s au plus).
+
+**Outils**
+Création des pages légales manquantes (brouillon de confidentialité WordPress réutilisé, page déclarée dans Réglages > Confidentialité), export et import JSON des réglages (complet, ou gabarit sans les coordonnées ni les formulaires).
 
 **Multilingue et multi-pays**
 Jeux de textes légaux en français et en anglais. Indicatifs téléphoniques gérés pour la France, la Belgique, la Suisse, le Luxembourg, l'Allemagne, l'Espagne, l'Italie et le Royaume-Uni.
@@ -48,48 +88,67 @@ Le plugin se met à jour depuis ce dépôt, directement dans l'écran des extens
 
 | Shortcode | Rendu |
 |---|---|
-| `[client_email]` | Email cliquable |
-| `[client_tel]` | Téléphone formaté et cliquable |
-| `[client_address]` | Adresse de l'établissement |
-| `[client_address_siege]` | Adresse du siège social |
+| `[client_email]` | Email cliquable, encodé contre la collecte. Options : `label`, `link="0"`, `class` |
+| `[client_tel]` | Téléphone cliquable, lien normalisé. Options : `n="2"`, `label`, `link="0"`, `class` |
+| `[client_address]` | Adresse de l'établissement. Option : `inline="1"` |
+| `[client_address_siege]` | Adresse du siège social. Option : `inline="1"` |
+| `[client_horaires]` | Horaires groupés. Options : `format` (`list`, `inline` ou `table`), `class` |
+| `[client_avis_google]` | Lien vers le formulaire d'avis de la fiche Google |
+| `[client_itineraire]` | Lien d'itinéraire Google Maps (sans traceur sur le site) |
+| `[client_fiche_google]` | Lien vers la fiche Google |
+| `[client_reseaux]` | Réseaux sociaux de l'onglet SEO. Options : `icons="1"`, `class` |
 | `[site_title]` | Nom du site |
 | `[site_link]` | Lien vers l'accueil |
-
-### Blocs RGPD
-
-| Shortcode | Rendu |
-|---|---|
-| `[rgpd_mentions]` | Mention de consentement, à placer sous un formulaire |
-| `[rgpd_droits]` | Rappel des droits de la personne concernée |
-| `[rgpd_cookies]` | Liste des cookies de WPConsent, ou phrase « aucun traceur » sans WPConsent |
 
 ### Pages légales
 
 | Shortcode | Rendu |
 |---|---|
-| `[mentions_legales]` | Page de mentions légales complète |
-| `[politique_confidentialite]` | Politique de confidentialité complète |
+| `[mentions_legales titre="0"]` | Mentions légales (`titre="0"` : sans H1, le thème affiche le titre de la page) |
+| `[politique_confidentialite titre="0"]` | Politique de confidentialité |
+| `[declaration_accessibilite titre="0"]` | Déclaration d'accessibilité |
 
-### Divers
+### Composants
 
 | Shortcode | Rendu |
 |---|---|
+| `[rgpd_form id="forminator_12"]` | Mention d'information sous un formulaire |
+| `[rgpd_mentions]` | Tableau des traitements de données |
+| `[rgpd_droits]` | Rappel des droits, DPO compris |
+| `[rgpd_cookies]` | Liste WPConsent, services déclarés ou phrase « aucun traceur » |
+| `[client_mediateur]` | Médiateur de la consommation (CGV) |
+| `[mention_accessibilite]` | « Accessibilité : partiellement conforme », lien vers la déclaration |
 | `[matrys_block]` | Bloc de crédit de l'agence |
+
+### Pour le thème
+
+- `ccrgpd_opening_hours_schema()` : `openingHoursSpecification` pour le JSON-LD du thème (même nœud que le Knowledge Graph).
+- Filtres : `ccrgpd_has_trackers`, `ccrgpd_detected_trackers`, `ccrgpd_published_trackers` (`ccrgpd_effective_trackers` conservé), `ccrgpd_detected_processors`, `ccrgpd_checks`, `ccrgpd_opening_hours_schema`.
 
 ---
 
 ## Écran d'administration
 
-Un menu unique, six onglets :
+Un menu unique, dix onglets :
 
-- **Coordonnées** : téléphone, email, adresses
-- **Juridique** : forme juridique, SIRET, TVA, RCS, directeur de publication, hébergeur, avec la recherche SIRET
-- **Agence** : coordonnées du prestataire affichées en pied de page
-- **RGPD** : analyse des formulaires détectés, configuration des traitements, contrôle des durées Forminator
-- **SEO** : Knowledge Graph de SEOPress (type d'entité, logo, réseaux sociaux, synchronisation de l'identité)
+- **Conformité** : état du site, liens vers l'onglet à corriger, relance des détections
+- **Coordonnées** : téléphones, email, adresse, horaires, fiche Google
+- **Juridique** : profil, recherche SIRET, identité légale, médiation, DPO, profession réglementée, crédits
+- **Agence & hébergeur** : surcharge éventuelle des coordonnées MATRYS, hébergeur
+- **Cookies & traceurs** : scanner, inventaire WPConsent et écarts (ajout à WPConsent), détection, déclaration sans WPConsent, Matomo, Consent Mode, vérification
+- **Accessibilité** : déclaration et mention
+- **RGPD** : sous-traitants, formulaires, traitements hors formulaire
+- **SEO** : Knowledge Graph de SEOPress
+- **Outils** : pages légales, versions archivées, export et import
 - **Shortcodes** : liste de référence à copier
 
-Chaque onglet possède son propre formulaire, de sorte que la validation des champs obligatoires d'un onglet ne bloque pas l'enregistrement d'un autre.
+Coordonnées, Juridique, Agence & hébergeur, Cookies & traceurs et Accessibilité partagent un formulaire ; RGPD, SEO et Outils ont le leur. Après un enregistrement, l'écran revient sur l'onglet d'origine.
+
+---
+
+## Réglages et MCP
+
+Les réglages sont des options `client_*`, `matrys_*` et `ccrgpd_*` (liste blanche du bridge MATRYS) plus `rgpd_settings`. Le nettoyage est branché sur `sanitize_option_{option}` dès l'initialisation : il s'applique aussi aux écritures par MCP, REST ou import. Une écriture partielle de `rgpd_settings` sans `processors` ou `manual` conserve les valeurs existantes.
 
 ---
 
@@ -112,8 +171,9 @@ Le paquet téléchargé est l'archive du tag. Comme GitHub y ajoute un dossier r
 1. Télécharger l'archive de la [dernière release](https://github.com/JulienBataille/client-coordonnees-rgpd/releases/latest)
 2. Extensions → Ajouter → Téléverser une extension
 3. Activer
-4. Ouvrir le menu **Coordonnées & RGPD** et renseigner l'onglet Coordonnées, puis l'onglet Juridique
-5. Créer les pages Mentions légales et Politique de confidentialité, et y placer les shortcodes correspondants
+4. Ouvrir le menu **Coordonnées & RGPD**, renseigner les onglets Coordonnées et Juridique
+5. Onglet **Outils** : « Créer les pages manquantes »
+6. Traiter les points de l'onglet **Conformité**
 
 Les mises à jour suivantes remontent automatiquement dans WordPress.
 
@@ -126,15 +186,28 @@ Note : l'archive téléchargée directement depuis le bouton « Code » de GitHu
 ```
 client_coordonnees.php          Amorce : constantes, chargement, hooks d'activation
 includes/
-  constants.php                 Champs, pays, jeux de textes légaux FR et EN
-  class-plugin.php              Initialisation et activation
+  constants.php                 Profils, greffes, hébergeurs, jeux de textes légaux FR et EN
+  class-settings.php            Registre des réglages et nettoyage (hors admin compris)
+  class-plugin.php              Initialisation, migrations, purge du cache, invalidation des détections
   class-admin.php               Écran d'administration, Settings API, endpoints AJAX
-  class-shortcodes.php          Déclaration et rendu des 12 shortcodes
-  class-form-analyzer.php       Lecture Forminator/SureForms, classification des champs
-  class-forminator-privacy.php  Lecture des durées de conservation et de Turnstile dans Forminator
+  class-shortcodes.php          Rendu des shortcodes et des pages légales
+  class-phone.php               Normalisation des numéros (E.164, liens tel:)
+  class-hours.php               Horaires : stockage, rendu groupé, schema.org
+  class-trackers.php            Liste publiée, détection, écarts, situation de la section Cookies
+  class-scanner.php             Scanner local : pages servies, conteneurs GTM, reprise du scan WPConsent
+  class-wpconsent.php           Inventaire WPConsent, ajout des balises GTM manquantes, pages de son scan
+  class-versions.php            Versions des pages légales : empreinte, archive, date de mise à jour
+  class-processors.php          Registre des sous-traitants, transferts hors UE
+  class-form-analyzer.php       Lecture Forminator/SureForms, classification des champs, suggestions
+  class-form-usage.php          Où chaque formulaire est intégré
+  class-form-notice.php         Mention d'information sous formulaire
+  class-forminator-privacy.php  Durées de conservation et Turnstile dans Forminator
   class-retention.php           Durée affichée dans la politique et contrôle de cohérence
   class-seopress.php            Onglet SEO : écriture dans le Knowledge Graph de SEOPress
-  class-api-entreprises.php     Client de l'API Recherche d'entreprises, calculs TVA et RCS
+  class-api-entreprises.php     API Recherche d'entreprises, calculs TVA et RCS
+  class-checks.php              Contrôles de conformité
+  class-tools.php               Pages légales, export et import
+  class-abilities.php           Ability ccrgpd/status et route REST
   class-matrys-github-updater.php   Mise à jour depuis les releases GitHub
 assets/                         CSS et JS de l'administration
 ```
@@ -143,7 +216,7 @@ assets/                         CSS et JS de l'administration
 
 ## Dépendances
 
-Aucune dépendance obligatoire. L'onglet RGPD ne devient utile qu'en présence de [Forminator](https://wordpress.org/plugins/forminator/) ou de [SureForms](https://wordpress.org/plugins/sureforms/), et propose leur installation le cas échéant. L'onglet SEO demande [SEOPress](https://wordpress.org/plugins/wp-seopress/) 9.8 ou plus.
+Aucune dépendance obligatoire. L'onglet RGPD ne devient utile qu'en présence de [Forminator](https://wordpress.org/plugins/forminator/) ou de [SureForms](https://wordpress.org/plugins/sureforms/). L'onglet SEO demande [SEOPress](https://wordpress.org/plugins/wp-seopress/) 9.8 ou plus. La section Cookies s'appuie sur WPConsent quand il est actif (testé avec WPConsent Premium 1.2.2) ; l'ajout de services passe par sa bibliothèque en ligne, comme son propre scanner. L'ability MCP demande WordPress 6.9 (Abilities API) et le MCP Adapter ; la route REST fonctionne sans.
 
 La recherche SIRET utilise l'API publique [Recherche d'entreprises](https://recherche-entreprises.api.gouv.fr), qui ne demande pas de clé.
 
@@ -151,7 +224,7 @@ La recherche SIRET utilise l'API publique [Recherche d'entreprises](https://rech
 
 ## Avertissement
 
-Ce plugin produit des textes légaux à partir des informations saisies. Il facilite la mise en conformité, il ne la garantit pas. Les textes générés doivent être relus et adaptés à la situation réelle de chaque structure.
+Ce plugin produit des textes légaux à partir des informations saisies et de ce qu'il détecte. Il facilite la mise en conformité, il ne la garantit pas. Les textes générés doivent être relus et adaptés à la situation réelle de chaque structure.
 
 ---
 
@@ -162,6 +235,31 @@ GPL v2 ou ultérieure, comme WordPress.
 ---
 
 ## Historique
+
+**5.0.0**
+- Correctif : `[client_tel]` produisait un lien faux pour un numéro saisi au format international (`+33 5 58...` donnait `tel:+3333558...`, idem pour `0033...` et `+33 (0)5...`). Normalisation unique pour les liens et le Knowledge Graph, 0 initial conservé pour l'Italie, numéros courts (1007) gérés.
+- Correctif : le greffe du RCS était déduit du seul département, faux à Mont-de-Marsan, Bayonne, Libourne, Bergerac, Saintes, Toulon, Aix-en-Provence, Cannes... Choix explicite à l'import dans les départements à plusieurs greffes. Plus de RCS calculé pour une entreprise individuelle (artisan au RNE, libéral sans registre).
+- Correctif : les coordonnées de l'agence étaient écrites en base à l'activation, donc jamais mises à jour par une nouvelle version. Elles sont lues dans les constantes ; la migration supprime les copies identiques.
+- Correctif : sans WPConsent, la politique affirmait « aucun traceur » même avec GTM4WP, PixelYourSite, Matomo ou une vidéo intégrée. Elle ne le dit plus dès qu'un traceur est détecté.
+- Nouveau : WPConsent source unique de la liste publiée ; détection réduite aux écarts ; ajout à WPConsent des balises que son scanner ne voit pas derrière GTM (automatique selon son réglage « Auto-Update Services », sinon bouton), jamais de suppression ; pages à formulaire, pages légales et pages à contenu intégré ajoutées à son scan.
+- Nouveau : versions archivées des pages légales, date « Dernière mise à jour » par page qui ne bouge que si le texte change.
+- Correctif : la politique n'offrait aucun moyen de retirer son consentement (textes présents mais jamais affichés). Lien d'ouverture du panneau WPConsent.
+- Correctif : le lien vers la politique disparaissait des mentions légales quand la page n'était pas déclarée dans Réglages > Confidentialité ; repli sur la page qui porte le shortcode, et alerte.
+- Correctif : transient du contrôle de mise à jour mal nommé à l'activation (purge sans effet).
+- Correctif : données de l'API Recherche d'entreprises échappées dans l'aperçu d'import SIRET.
+- Correctif : bases légales et durées en français dans la politique anglaise.
+- Nouveau : profil de structure et clientèle de particuliers ; médiateur de la consommation ; hébergeur distinct de la réalisation ; DPO ; profession réglementée ; RNA ; crédits ; immatriculation RNE pour un artisan.
+- Nouveau : déclaration d'accessibilité et mention de pied de page.
+- Nouveau : détection et déclaration des traceurs, Matomo exempté avec opposition, Consent Mode basique ou avancé, case « Vérifié ».
+- Nouveau : scanner local des pages servies et des conteneurs GTM publiés (lecture des balises, pas de recherche de chaînes : le moteur de GTM contient des adresses Google Ads même sans balise Ads), reprise du scan WPConsent, scan hebdomadaire, alertes polices Google, reCAPTCHA, émojis, Gravatar, domaines tiers inconnus.
+- Nouveau : registre des sous-traitants, sélection par formulaire, sections « Destinataires et sous-traitants » et « Transferts hors de l'Union européenne ».
+- Nouveau : bases légales « mesures précontractuelles » et « mission d'intérêt public », suggestions revues (devis et candidature en précontractuel, contact en intérêt légitime, collectivité en intérêt public) ; alerte « consentement » sans case de consentement ; durée de conservation libre.
+- Nouveau : traitements hors formulaire avec modèles (newsletter Brevo, réservation, rendez-vous, messagerie Google).
+- Nouveau : mention d'information sous formulaire (`[rgpd_form]` ou injection automatique) ; détection des formulaires intégrés nulle part.
+- Nouveau : second téléphone, horaires structurés (`[client_horaires]`, `ccrgpd_opening_hours_schema()`), fiche Google (avis, itinéraire, sameAs), `[client_reseaux]`, options des shortcodes de coordonnées, e-mail encodé.
+- Nouveau : onglet Conformité, compteur dans le menu, ability MCP `ccrgpd/status` et route REST ; création des pages légales ; export et import JSON ; date de dernière mise à jour des pages légales ; retour sur l'onglet d'origine après enregistrement.
+- Nettoyage des réglages branché hors écran d'administration (MCP, REST, import) ; tableaux des traitements avec légende et en-têtes de ligne (accessibilité).
+
 
 **4.3.2**
 - Correctif : sans WPConsent, la politique affichait une liste de cookies inventée (Google Analytics, cookies WordPress) et renvoyait vers un gestionnaire de consentement absent. La section Cookies dit maintenant qu'aucun traceur n'est utilisé, avec une variante quand Turnstile protège un formulaire. Filtre `ccrgpd_has_trackers` pour forcer l'ancien comportement.

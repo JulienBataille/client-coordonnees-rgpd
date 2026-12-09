@@ -58,6 +58,26 @@ class CCRGPD_API_Entreprises
         // Pas de RCS pour associations et structures publiques
         $no_rcs = $is_association || $is_public;
 
+        // Entrepreneur individuel (nature 1xxx) : RCS seulement s'il est commerçant. Un artisan est au RNE,
+        // un libéral n'est inscrit à aucun registre : le RCS n'est jamais déduit, il est saisi si besoin.
+        $is_ei = $nature !== '' && $nature[0] === '1';
+
+        // Greffe : déduit seulement si le département n'en compte qu'un
+        $greffes = CCRGPD_Constants::greffes_for($cp);
+        $rcs = '';
+        $rcs_choices = [];
+        if (!$no_rcs && !$is_ei && $greffes) {
+            if (count($greffes) === 1) {
+                $rcs = self::format_rcs_greffe($siren, $greffes[0]);
+            } else {
+                foreach ($greffes as $g) {
+                    $rcs_choices[] = self::format_rcs_greffe($siren, $g);
+                }
+            }
+        }
+
+        $profile = $is_association ? 'association' : ($is_public ? 'collectivite' : ($is_ei ? '' : 'societe'));
+
         $result = [
             'raison_sociale' => $e['nom_raison_sociale'] ?? '',
             'adresse_siege' => $siege['adresse'] ?? '',
@@ -67,9 +87,12 @@ class CCRGPD_API_Entreprises
             'activite' => $e['activite_principale'] ?? '',
             'etat' => ($e['etat_administratif'] ?? 'A') === 'A' ? 'active' : 'cessée',
             'tva' => ($is_association || $is_public) ? '' : self::calc_tva($siren),  // Pas de TVA par défaut
-            'rcs' => $no_rcs ? '' : self::format_rcs($siren, $cp),  // Pas de RCS
+            'rcs' => $rcs,
+            'rcs_choices' => $rcs_choices,
             'is_association' => $is_association,
             'is_public' => $is_public,
+            'is_ei' => $is_ei,
+            'profile' => $profile,
             'dirigeants' => [],
             'annuaire_url' => 'https://annuaire-entreprises.data.gouv.fr/entreprise/' . $siren,
         ];
@@ -117,11 +140,15 @@ class CCRGPD_API_Entreprises
         return preg_replace('/(\d{3})(\d{3})(\d{3})/', '$1 $2 $3', preg_replace('/[^0-9]/', '', $siren));
     }
 
+    /** RCS à partir du code postal (premier greffe du département) : conservé pour compatibilité */
     public static function format_rcs($siren, $cp)
     {
-        $dept = substr($cp, 0, 2);
-        if ($dept === '97' || $dept === '98') $dept = substr($cp, 0, 3);
-        $greffe = CCRGPD_Constants::GREFFES[$dept] ?? '';
-        return self::format_siren($siren) . ' R.C.S ' . $greffe;
+        $greffes = CCRGPD_Constants::greffes_for($cp);
+        return self::format_rcs_greffe($siren, $greffes[0] ?? '');
+    }
+
+    public static function format_rcs_greffe($siren, $greffe)
+    {
+        return trim(self::format_siren($siren) . ' R.C.S. ' . $greffe);
     }
 }

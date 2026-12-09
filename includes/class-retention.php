@@ -1,6 +1,6 @@
 <?php
 /**
- * Durée de conservation affichée dans la politique pour un formulaire,
+ * Durée de conservation affichée dans la politique pour un formulaire (ou un traitement saisi à la main),
  * avec contrôle de cohérence par rapport aux réglages Forminator.
  */
 defined('ABSPATH') || exit;
@@ -8,7 +8,48 @@ defined('ABSPATH') || exit;
 class CCRGPD_Retention
 {
     /**
-     * @param array $form   Entrée de CCRGPD_Shortcodes::get_all_forms()
+     * Libellé public d'une durée (traduit), durée personnalisée comprise
+     *
+     * @param string $key    Clé de CCRGPD_Constants::RETENTION
+     * @param array  $config retention_number / retention_unit pour « custom »
+     */
+    public static function label($key, $config = [])
+    {
+        $lang = CCRGPD_Shortcodes::get_lang();
+        if ($key === 'custom') {
+            $n = self::custom($config);
+            return $n ? CCRGPD_Forminator_Privacy::label($n, $lang) : '-';
+        }
+        if (!isset(CCRGPD_Constants::RETENTION[$key])) {
+            return '-';
+        }
+        $t = CCRGPD_Shortcodes::t('rt_' . $key);
+        return $t !== 'rt_' . $key ? $t : CCRGPD_Constants::RETENTION[$key];
+    }
+
+    /** Durée personnalisée normalisée (null si incomplète) */
+    public static function custom($config)
+    {
+        $n = (int) ($config['retention_number'] ?? 0);
+        $u = (string) ($config['retention_unit'] ?? 'months');
+        if ($n <= 0) {
+            return null;
+        }
+        return CCRGPD_Forminator_Privacy::normalize($n, $u);
+    }
+
+    /** Durée en jours d'une clé (null si non comparable) */
+    public static function days($key, $config = [])
+    {
+        if ($key === 'custom') {
+            $n = self::custom($config);
+            return $n ? $n['days'] : null;
+        }
+        return CCRGPD_Forminator_Privacy::DECLARED_DAYS[$key] ?? null;
+    }
+
+    /**
+     * @param array $form   Entrée de CCRGPD_Shortcodes::get_all_forms() (ou [] pour un traitement manuel)
      * @param array $config Configuration enregistrée (rgpd_settings['forms'][id])
      * @return array [
      *   'key'    => clé retenue (forminator, 3_years...),
@@ -20,19 +61,22 @@ class CCRGPD_Retention
     public static function resolve($form, $config = [])
     {
         $lang = CCRGPD_Shortcodes::get_lang();
-        $suggestions = CCRGPD_Form_Analyzer::getSuggestions($form['name'] ?? '');
+        $suggestions = CCRGPD_Form_Analyzer::getSuggestions($form['name'] ?? ($config['name'] ?? ''));
         $privacy = $form['privacy'] ?? null; // renseigné pour Forminator uniquement
         $fallback_key = isset(CCRGPD_Constants::RETENTION[$suggestions['retention']]) ? $suggestions['retention'] : '3_years';
-        $fallback = CCRGPD_Constants::RETENTION[$fallback_key];
+        $fallback = self::label($fallback_key);
 
         $key = ($config['retention'] ?? '') ?: ($privacy ? 'forminator' : $fallback_key);
         if ($key === 'forminator' && !$privacy) {
             $key = $fallback_key;
         }
+        if ($key !== 'forminator' && !isset(CCRGPD_Constants::RETENTION[$key])) {
+            $key = $fallback_key;
+        }
 
         $alerts = [];
         $source = 'manual';
-        $shown_days = CCRGPD_Forminator_Privacy::DECLARED_DAYS[$fallback_key] ?? null; // durée affichée, en jours
+        $shown_days = self::days($fallback_key); // durée affichée, en jours
 
         if ($key === 'forminator') {
             $ret = $privacy['retention'];
@@ -40,7 +84,6 @@ class CCRGPD_Retention
             if (!$privacy['stored']) {
                 $label = $fallback;
                 $source = 'default';
-                // durée affichée = durée par défaut ($shown_days déjà calculé)
                 $alerts[] = self::alert('info', sprintf('Forminator ne stocke pas les soumissions de ce formulaire : la politique affiche la durée par défaut (%s), qui doit couvrir les e-mails reçus.', $fallback));
             } elseif ($ret['forever']) {
                 $label = $fallback;
@@ -52,18 +95,22 @@ class CCRGPD_Retention
                 $shown_days = $ret['days'];
             }
         } else {
-            $label = CCRGPD_Constants::RETENTION[$key] ?? $fallback;
-            $shown_days = isset(CCRGPD_Constants::RETENTION[$key]) ? (CCRGPD_Forminator_Privacy::DECLARED_DAYS[$key] ?? null) : $shown_days;
+            $label = self::label($key, $config);
+            $label_mid = preg_match('/^\d/', $label) ? $label : mb_strtolower(mb_substr($label, 0, 1)) . mb_substr($label, 1);
+            $declared = self::days($key, $config);
+            $shown_days = $declared;
+            if ($key === 'custom' && !self::custom($config)) {
+                $alerts[] = self::alert('error', 'Durée personnalisée incomplète : indiquez un nombre et une unité.');
+            }
             if ($privacy && $privacy['stored']) {
                 $ret = $privacy['retention'];
-                $declared = CCRGPD_Forminator_Privacy::DECLARED_DAYS[$key] ?? null;
                 $fm = CCRGPD_Forminator_Privacy::label($ret);
                 if ($ret['forever']) {
-                    $alerts[] = self::alert('error', sprintf('Forminator conserve les soumissions sans limite, alors que la politique annonce %s.', $label));
+                    $alerts[] = self::alert('error', sprintf('Forminator conserve les soumissions sans limite, alors que la politique annonce « %s ».', $label_mid));
                 } elseif ($declared !== null && $ret['days'] > $declared) {
-                    $alerts[] = self::alert('warning', sprintf('Forminator conserve les soumissions %s, plus longtemps que la durée annoncée (%s).', $fm, $label));
+                    $alerts[] = self::alert('warning', sprintf('Forminator conserve les soumissions %s, plus longtemps que la durée annoncée (%s).', $fm, $label_mid));
                 } elseif ($declared !== null && $ret['days'] < $declared) {
-                    $alerts[] = self::alert('info', sprintf('Forminator supprime les soumissions après %s ; la politique annonce %s (durée globale, e-mails compris).', $fm, $label));
+                    $alerts[] = self::alert('info', sprintf('Forminator supprime les soumissions après %s ; la politique annonce « %s » (durée globale, e-mails compris).', $fm, $label_mid));
                 }
             }
         }

@@ -430,134 +430,77 @@ class CCRGPD_Form_Analyzer
     }
     
     /**
-     * Suggestions RGPD basées sur le nom du formulaire
+     * Suggestions RGPD basées sur le nom du formulaire.
+     * Bases légales : un devis ou une candidature relèvent de mesures précontractuelles (art. 6.1.b),
+     * une réponse à une prise de contact de l'intérêt légitime ; le consentement est réservé à ce qui
+     * dépend d'une case cochée (newsletter, témoignage publié).
      */
     private const FORM_SUGGESTIONS = [
-        'contact' => [
-            'purpose' => 'Répondre à votre demande de contact',
-            'legal_basis' => 'consent',
-            'retention' => '3_years',
-        ],
-        'devis' => [
-            'purpose' => 'Établir un devis personnalisé',
-            'legal_basis' => 'consent',
-            'retention' => '3_years',
-        ],
-        'candidature' => [
-            'purpose' => 'Traiter votre candidature',
-            'legal_basis' => 'consent',
-            'retention' => '2_years',
-        ],
-        'recrutement' => [
-            'purpose' => 'Traiter votre candidature',
-            'legal_basis' => 'consent',
-            'retention' => '2_years',
-        ],
-        'cv' => [
-            'purpose' => 'Traiter votre candidature',
-            'legal_basis' => 'consent',
-            'retention' => '2_years',
-        ],
-        'emploi' => [
-            'purpose' => 'Traiter votre candidature',
-            'legal_basis' => 'consent',
-            'retention' => '2_years',
-        ],
+        'devis' => ['purpose' => 'Établir un devis personnalisé', 'legal_basis' => 'precontractual', 'retention' => '3_years'],
+        'candidature' => ['purpose' => 'Traiter votre candidature', 'legal_basis' => 'precontractual', 'retention' => '2_years'],
+        'recrutement' => ['purpose' => 'Traiter votre candidature', 'legal_basis' => 'precontractual', 'retention' => '2_years'],
+        'cv' => ['purpose' => 'Traiter votre candidature', 'legal_basis' => 'precontractual', 'retention' => '2_years'],
+        'emploi' => ['purpose' => 'Traiter votre candidature', 'legal_basis' => 'precontractual', 'retention' => '2_years'],
         // Avant « inscription » : le mot-clé est recherché en début de mot, mais l'ordre reste la règle
-        'desinscription' => [
-            'purpose' => 'Traiter votre demande de désinscription',
-            'legal_basis' => 'consent',
-            'retention' => '1_year',
-        ],
-        'newsletter' => [
-            'purpose' => 'Envoyer notre newsletter',
-            'legal_basis' => 'consent',
-            'retention' => 'until_unsubscribe',
-        ],
-        'inscription' => [
-            'purpose' => 'Gérer votre compte utilisateur',
-            'legal_basis' => 'consent',
-            'retention' => 'until_account_deletion',
-        ],
-        'compte' => [
-            'purpose' => 'Gérer votre compte utilisateur',
-            'legal_basis' => 'consent',
-            'retention' => 'until_account_deletion',
-        ],
-        'register' => [
-            'purpose' => 'Gérer votre compte utilisateur',
-            'legal_basis' => 'consent',
-            'retention' => 'until_account_deletion',
-        ],
-        'reservation' => [
-            'purpose' => 'Traiter votre réservation',
-            'legal_basis' => 'consent',
-            'retention' => '3_years',
-        ],
-        'booking' => [
-            'purpose' => 'Traiter votre réservation',
-            'legal_basis' => 'consent',
-            'retention' => '3_years',
-        ],
-        'commande' => [
-            'purpose' => 'Traiter votre commande',
-            'legal_basis' => 'consent',
-            'retention' => '3_years',
-        ],
-        'order' => [
-            'purpose' => 'Traiter votre commande',
-            'legal_basis' => 'consent',
-            'retention' => '3_years',
-        ],
-        'rappel' => [
-            'purpose' => 'Vous recontacter suite à votre demande',
-            'legal_basis' => 'consent',
-            'retention' => '3_years',
-        ],
-        'callback' => [
-            'purpose' => 'Vous recontacter suite à votre demande',
-            'legal_basis' => 'consent',
-            'retention' => '3_years',
-        ],
-        'avis' => [
-            'purpose' => 'Recueillir votre avis et améliorer nos services',
-            'legal_basis' => 'consent',
-            'retention' => '3_years',
-        ],
-        'temoignage' => [
-            'purpose' => 'Recueillir votre témoignage',
-            'legal_basis' => 'consent',
-            'retention' => '3_years',
-        ],
-        'satisfaction' => [
-            'purpose' => 'Mesurer votre satisfaction et améliorer nos services',
-            'legal_basis' => 'consent',
-            'retention' => '3_years',
-        ],
+        'desinscription' => ['purpose' => 'Traiter votre demande de désinscription', 'legal_basis' => 'legal_obligation', 'retention' => '1_year'],
+        'newsletter' => ['purpose' => 'Envoyer notre newsletter', 'legal_basis' => 'consent', 'retention' => 'until_unsubscribe'],
+        'inscription' => ['purpose' => 'Gérer votre compte utilisateur', 'legal_basis' => 'contract', 'retention' => 'until_account_deletion'],
+        'compte' => ['purpose' => 'Gérer votre compte utilisateur', 'legal_basis' => 'contract', 'retention' => 'until_account_deletion'],
+        'register' => ['purpose' => 'Gérer votre compte utilisateur', 'legal_basis' => 'contract', 'retention' => 'until_account_deletion'],
+        'reservation' => ['purpose' => 'Traiter votre réservation', 'legal_basis' => 'contract', 'retention' => '3_years'],
+        'booking' => ['purpose' => 'Traiter votre réservation', 'legal_basis' => 'contract', 'retention' => '3_years'],
+        'commande' => ['purpose' => 'Traiter votre commande', 'legal_basis' => 'contract', 'retention' => '3_years'],
+        'order' => ['purpose' => 'Traiter votre commande', 'legal_basis' => 'contract', 'retention' => '3_years'],
+        'rappel' => ['purpose' => 'Vous recontacter suite à votre demande', 'legal_basis' => 'precontractual', 'retention' => '3_years'],
+        'callback' => ['purpose' => 'Vous recontacter suite à votre demande', 'legal_basis' => 'precontractual', 'retention' => '3_years'],
+        'temoignage' => ['purpose' => 'Recueillir et publier votre témoignage', 'legal_basis' => 'consent', 'retention' => '3_years'],
+        'avis' => ['purpose' => 'Recueillir votre avis et améliorer nos services', 'legal_basis' => 'legitimate_interest', 'retention' => '3_years'],
+        'satisfaction' => ['purpose' => 'Mesurer votre satisfaction et améliorer nos services', 'legal_basis' => 'legitimate_interest', 'retention' => '3_years'],
+        'contact' => ['purpose' => 'Répondre à votre demande de contact', 'legal_basis' => 'legitimate_interest', 'retention' => '3_years'],
     ];
-    
+
+    /** Bases remplacées par « mission d'intérêt public » pour une collectivité */
+    private const PUBLIC_BODY_BASES = ['legitimate_interest', 'precontractual'];
+
     /**
      * Retourne les suggestions RGPD basées sur le nom du formulaire
-     * 
+     *
      * @param string $formName Nom du formulaire
-     * @return array|null Suggestions ou null si aucune correspondance
+     * @return array ['purpose', 'legal_basis', 'retention']
      */
     public static function getSuggestions($formName)
     {
         $normalized = self::normalize($formName);
-        
+        $found = null;
+
         foreach (self::FORM_SUGGESTIONS as $keyword => $suggestions) {
             // Début de mot uniquement : « desinscription » ne doit pas déclencher « inscription »
             if (preg_match('/\\b' . preg_quote($keyword, '/') . '/', $normalized)) {
-                return $suggestions;
+                $found = $suggestions;
+                break;
             }
         }
-        
+
         // Valeurs par défaut si aucune correspondance
-        return [
-            'purpose' => '',
-            'legal_basis' => 'consent',
-            'retention' => '3_years',
-        ];
+        $found = $found ?: ['purpose' => '', 'legal_basis' => 'legitimate_interest', 'retention' => '3_years'];
+
+        // Collectivité : la plupart des traitements relèvent de sa mission d'intérêt public (art. 6.1.e)
+        if (get_option('client_profile') === 'collectivite' && in_array($found['legal_basis'], self::PUBLIC_BODY_BASES, true)) {
+            $found['legal_basis'] = 'public_interest';
+        }
+
+        return $found;
+    }
+
+    /** Le formulaire comporte-t-il une case de consentement ? */
+    public static function hasConsentField($fields)
+    {
+        foreach ((array) $fields as $field) {
+            $type = strtolower(is_array($field) ? (string) ($field['type'] ?? '') : (string) $field);
+            if (in_array($type, CCRGPD_Constants::CONSENT_FIELD_TYPES, true)) {
+                return true;
+            }
+        }
+        return false;
     }
 }
