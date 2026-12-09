@@ -51,8 +51,17 @@ class CCRGPD_Processors
     public static function host_entry()
     {
         $host = CCRGPD_Shortcodes::host();
+        if (!empty($host['missing'])) {
+            // Hébergeur inconnu : ni nom inventé ni pays affirmé (ni « Union européenne », ni transfert hors UE)
+            return [
+                'name' => rtrim(CCRGPD_Shortcodes::t('ml_host_missing'), '. '),
+                'country' => '',
+                'role' => 'Hébergement du site et des données',
+                'role_en' => 'Website and data hosting',
+            ];
+        }
         return [
-            'name' => $host['name'] ?: (!empty($host['missing']) ? CCRGPD_Shortcodes::t('ml_host_missing') : '-'),
+            'name' => $host['name'] ?: '-',
             'country' => ($host['country'] ?? 'FR') === 'FR' ? 'EU' : ($host['country'] ?? 'EU'),
             'role' => 'Hébergement du site et des données',
             'role_en' => 'Website and data hosting',
@@ -187,7 +196,8 @@ class CCRGPD_Processors
 
     public static function is_outside_eu($entry)
     {
-        return !in_array(strtoupper((string) ($entry['country'] ?? 'EU')), ['EU', 'FR', 'EEE', 'EEA'], true);
+        $c = strtoupper((string) ($entry['country'] ?? 'EU'));
+        return $c !== '' && !in_array($c, ['EU', 'FR', 'EEE', 'EEA'], true);
     }
 
     public static function guarantee($entry)
@@ -202,6 +212,9 @@ class CCRGPD_Processors
     public static function country_label($entry)
     {
         $c = strtoupper((string) ($entry['country'] ?? 'EU'));
+        if ($c === '') {
+            return '';
+        }
         if (in_array($c, ['EU', 'FR', 'EEE', 'EEA'], true)) {
             return CCRGPD_Shortcodes::t('country_eu');
         }
@@ -220,7 +233,8 @@ class CCRGPD_Processors
         $outside = [];
         foreach ($list as $e) {
             $role = $en && !empty($e['role_en']) ? $e['role_en'] : ($e['role'] ?? '');
-            $out .= '<li><strong>' . esc_html($e['name']) . '</strong>' . ($role !== '' ? ' : ' . esc_html($role) : '') . ' (' . esc_html(self::country_label($e)) . ')</li>';
+            $country = self::country_label($e);
+            $out .= '<li><strong>' . esc_html($e['name']) . '</strong>' . ($role !== '' ? ' : ' . esc_html($role) : '') . ($country !== '' ? ' (' . esc_html($country) . ')' : '') . '</li>';
             if (self::is_outside_eu($e)) $outside[] = $e;
         }
         $out .= '</ul></div>';

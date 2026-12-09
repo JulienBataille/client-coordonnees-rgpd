@@ -120,7 +120,7 @@ class CCRGPD_Constants
      */
     public const HOSTS = [
         'matrys' => [
-            'label' => 'Infrastructure MATRYS (vérifiée par le DNS, valeurs centralisées dans le plugin)',
+            'label' => 'Infrastructure MATRYS (vérifiée par le DNS)',
             'name' => 'Agence de communication MATRYS',
             'address' => "28 rue Victor Hugo\n40400 Tartas\nFrance",
             'tel' => '05 58 73 41 57',

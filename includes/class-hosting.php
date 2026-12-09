@@ -88,6 +88,11 @@ class CCRGPD_Hosting
     public static function lookup($domain = null)
     {
         $domain = $domain ?? self::domain();
+        // Court-circuit : tests, ou résolution particulière (DNS interne, autre source)
+        $pre = apply_filters('pre_ccrgpd_host_lookup', null, $domain);
+        if (is_array($pre) && isset($pre['result'])) {
+            return wp_parse_args($pre, ['ips' => [], 'reason' => '']);
+        }
         $unknown = function ($reason, $ips = []) {
             return ['result' => 'unknown', 'ips' => $ips, 'reason' => $reason];
         };
@@ -153,10 +158,11 @@ class CCRGPD_Hosting
             } else {
                 // Premier résultat différent : confirmation une heure plus tard
                 $s['pending'] = $r['result'];
-                if (!wp_next_scheduled(self::CRON, ['confirm'])) {
-                    wp_schedule_single_event(time() + HOUR_IN_SECONDS, self::CRON, ['confirm']);
-                }
+                self::schedule_confirm();
             }
+        } elseif ($s['pending'] !== '') {
+            // Second contrôle indéterminé : la confirmation est retentée dans l'heure, pas au contrôle du lendemain
+            self::schedule_confirm();
         }
 
         update_option(self::OPTION, $s, false);
@@ -166,6 +172,13 @@ class CCRGPD_Hosting
             CCRGPD_Plugin::schedule_page_cache_flush();
         }
         return $s;
+    }
+
+    private static function schedule_confirm()
+    {
+        if (!wp_next_scheduled(self::CRON, ['confirm'])) {
+            wp_schedule_single_event(time() + HOUR_IN_SECONDS, self::CRON, ['confirm']);
+        }
     }
 
     public static function run_cron()

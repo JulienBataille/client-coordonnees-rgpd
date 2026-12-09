@@ -4,7 +4,7 @@ Plugin WordPress qui centralise les coordonnées d'un site, génère ses pages l
 
 Développé pour industrialiser la production de sites vitrines : les coordonnées sont saisies une seule fois dans un écran d'administration, puis diffusées partout via des shortcodes. Un changement de numéro de téléphone se répercute sur l'ensemble du site sans toucher au contenu.
 
-**Version courante :** 5.1.0 · **WordPress :** 5.3+ (ability MCP : 6.9+), testé sur 7.2 · **PHP :** 7.4+
+**Version courante :** 5.1.1 · **WordPress :** 5.3+ (ability MCP : 6.9+), testé sur 7.2 · **PHP :** 7.4+
 
 ---
 
@@ -239,6 +239,11 @@ GPL v2 ou ultérieure, comme WordPress.
 ---
 
 ## Historique
+
+**5.1.1**
+- Correctif : hébergeur inconnu publié « Hébergeur à renseigner. : Hébergement du site et des données (Union européenne) » dans les sous-traitants ; plus de pays affirmé, plus de place dans les transferts hors UE, ni de point parasite dans les tableaux des formulaires.
+- Correctif : un second contrôle indéterminé laissait le changement en attente jusqu'au contrôle du lendemain ; la confirmation est retentée toutes les heures.
+- Nouveau : filtre `pre_ccrgpd_host_lookup` (court-circuit de la résolution DNS, pour les tests) ; libellé « Infrastructure MATRYS (vérifiée par le DNS) » raccourci.
 
 **5.1.0**
 - Nouveau : en mode « Infrastructure MATRYS », l'hébergeur est vérifié chaque jour par l'enregistrement A du domaine. Domaine qui ne pointe plus sur Matrys-Tech : « Hébergeur à renseigner » dans les mentions légales et le registre des sous-traitants, erreur dans l'onglet Conformité, au lieu d'annoncer MATRYS à tort. Résultat indéterminé (DNS en échec, IP privée, Cloudflare, site local) sans effet ; changement retenu après deux contrôles concordants ou un contrôle manuel.

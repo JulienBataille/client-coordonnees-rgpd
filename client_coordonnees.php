@@ -3,7 +3,7 @@
  * Plugin Name: Coordonnées & RGPD - By MATRYS
  * Plugin URI: https://github.com/JulienBataille/client-coordonnees-rgpd
  * Description: Coordonnées client/agence, mentions légales, politique de confidentialité, déclaration d'accessibilité et contrôles de conformité (LCEN, RGPD, Code de la consommation).
- * Version: 5.1.0
+ * Version: 5.1.1
  * Author: MATRYS - Julien Bataillé
  * Author URI: https://matrys.fr
  * Text Domain: client-coordonnees
@@ -14,7 +14,7 @@
 
 defined('ABSPATH') || exit;
 
-define('CCRGPD_VERSION', '5.1.0');
+define('CCRGPD_VERSION', '5.1.1');
 define('CCRGPD_PATH', plugin_dir_path(__FILE__));
 define('CCRGPD_URL', plugin_dir_url(__FILE__));
 

@@ -86,7 +86,7 @@ class CCRGPD_Checks
         if (!empty($host['missing'])) {
             $add('error', 'agence', 'host_external', sprintf('Le domaine %s pointe sur %s, hors de l\'infrastructure Matrys-Tech : les mentions légales affichent « Hébergeur à renseigner ». Choisissez l\'hébergeur réel dans l\'onglet Agence & hébergeur (LCEN).', $dns['domain'], implode(', ', $dns['ips']) ?: 'une autre adresse'));
         } elseif ($host['mode'] === 'matrys' && $dns['pending'] === 'external') {
-            $add('warning', 'agence', 'host_pending', sprintf('Le domaine %s semble ne plus pointer sur Matrys-Tech (%s). Second contrôle prévu dans l\'heure avant de retirer MATRYS des mentions légales.', $dns['domain'], implode(', ', $dns['ips'])));
+            $add('warning', 'agence', 'host_pending', sprintf('Le domaine %s semble ne plus pointer sur Matrys-Tech (%s). MATRYS reste publié jusqu\'à un second contrôle concordant (retenté toutes les heures) ou un contrôle manuel.', $dns['domain'], implode(', ', $dns['ips'])));
         } elseif ($host['mode'] === 'matrys' && $dns['checked'] && $dns['last'] === 'unknown') {
             $add('info', 'agence', 'host_unknown', 'Hébergement non vérifiable par le DNS : ' . $dns['reason'] . ' MATRYS reste affiché comme hébergeur.');
         } elseif ($host['mode'] !== 'matrys' && $dns['status'] === 'matrys') {
