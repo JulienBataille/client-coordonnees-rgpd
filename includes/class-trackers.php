@@ -65,13 +65,18 @@ class CCRGPD_Trackers
         'matomo' => ['matomo.js', 'piwik.js', '_paq.push'],
         'youtube' => ['youtube.com/embed', 'youtube-nocookie.com/embed', '"providernameslug":"youtube"'],
         'vimeo' => ['player.vimeo.com', '"providernameslug":"vimeo"'],
-        'gmaps' => ['google.com/maps/embed', 'maps.google.', 'maps.googleapis.com', 'wp:uagb/google-map', 'google-map {'],
+        // Cartes : intégrations seulement (iframe d'intégration, API JavaScript, bloc carte). Un lien vers Google Maps
+        // ou vers la fiche Google (maps.google.com/?cid=, maps.app.goo.gl) ne charge rien chez le visiteur.
+        'gmaps' => [self::MAPS_EMBED_RE, 'wp:uagb/google-map', 'wp:spectra/google-map'],
         'calendly' => ['assets.calendly.com', 'calendly-inline-widget'],
         'recaptcha' => ['google.com/recaptcha', 'gstatic.com/recaptcha', 'recaptcha/api.js'],
         'msads' => ['bat.bing.com'],
         'tiktok' => ['analytics.tiktok.com'],
         'meta_embed' => ['facebook.com/plugins/', 'instagram.com/embed','"providernameslug":"instagram"', '"providernameslug":"facebook"'],
     ];
+
+    /** Adresse d'intégration Google Maps : /maps/embed, ancien format ?output=embed (bloc carte Spectra), API Maps */
+    public const MAPS_EMBED_RE = '#google\.[a-z.]+/maps/embed|maps\.google\.[a-z.]+/maps\?[^\s"\'<>]*output=embed|maps\.googleapis\.com/maps/api/#';
 
     /** Fragments utilisés dans la requête SQL de présélection */
     private const SQL_NEEDLES = ['googletagmanager', 'gtag(', 'google-analytics', 'googleadservices', 'googlesyndication', 'facebook.net', 'fbq(',
@@ -173,20 +178,40 @@ class CCRGPD_Trackers
         delete_transient(self::TRANSIENT);
     }
 
-    /** Clés de traceurs reconnues dans un texte */
+    /** Clés de traceurs reconnues dans un texte (motif commençant par # : expression régulière) */
     public static function match_text($text)
     {
         $text = strtolower(str_replace(['\\/', '\\"'], ['/', '"'], $text));
         $keys = [];
         foreach (self::PATTERNS as $key => $needles) {
             foreach ($needles as $needle) {
-                if (strpos($text, $needle) !== false) {
+                if ($needle[0] === '#' ? preg_match($needle, $text) : strpos($text, $needle) !== false) {
                     $keys[] = $key;
                     break;
                 }
             }
         }
         return $keys;
+    }
+
+    /**
+     * Une adresse citée dans du code (pas chargée par une balise) relève-t-elle d'une intégration ?
+     * Un lien vers un profil ou une fiche (youtube.com/@..., google.com/maps/place/..., calendly.com/...) ne l'est pas.
+     */
+    public static function is_embed_url($key, $url)
+    {
+        $u = strtolower((string) $url);
+        switch ($key) {
+            case 'gmaps':
+                return (bool) preg_match(self::MAPS_EMBED_RE, $u) || strpos($u, 'maps.gstatic.com') !== false;
+            case 'youtube':
+                return (bool) preg_match('#/embed|iframe_api|ytimg\.com|youtube-nocookie\.com#', $u);
+            case 'calendly':
+                return (bool) preg_match('#assets\.calendly\.com|/assets/external/widget#', $u);
+            case 'meta_embed':
+                return (bool) preg_match('#facebook\.com/plugins/|instagram\.com/embed|/embed\.js|cdninstagram\.com#', $u);
+        }
+        return true;
     }
 
     private static function scan_posts()

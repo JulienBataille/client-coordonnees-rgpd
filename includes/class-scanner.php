@@ -316,6 +316,10 @@ class CCRGPD_Scanner
             $host = self::host($u);
             if ($host === '' || $host === $site || self::ends_with($host, '.' . $site) || self::ignored_host($host)) continue;
             $key = self::classify($u);
+            if ($el === 'script en ligne' && $key !== '' && !CCRGPD_Trackers::is_embed_url($key, $u)) {
+                // Lien cité dans un script (profil, fiche Google...), pas une ressource chargée : ni traceur ni domaine inconnu
+                continue;
+            }
             if ($key === 'gtag') {
                 // gtag.js : G- (GA4), AW- (Google Ads), GT- (balise Google)
                 $id = strtoupper((string) self::query_param($u, 'id'));

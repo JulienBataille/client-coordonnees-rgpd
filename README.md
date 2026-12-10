@@ -4,7 +4,7 @@ Plugin WordPress qui centralise les coordonnées d'un site, génère ses pages l
 
 Développé pour industrialiser la production de sites vitrines : les coordonnées sont saisies une seule fois dans un écran d'administration, puis diffusées partout via des shortcodes. Un changement de numéro de téléphone se répercute sur l'ensemble du site sans toucher au contenu.
 
-**Version courante :** 5.1.1 · **WordPress :** 5.3+ (ability MCP : 6.9+), testé sur 7.2 · **PHP :** 7.4+
+**Version courante :** 5.1.2 · **WordPress :** 5.3+ (ability MCP : 6.9+), testé sur 7.2 · **PHP :** 7.4+
 
 ---
 
@@ -239,6 +239,10 @@ GPL v2 ou ultérieure, comme WordPress.
 ---
 
 ## Historique
+
+**5.1.2**
+- Correctif : un simple lien vers Google Maps (fiche Google `maps.google.com/?cid=`, lien de localisation dans un réglage Astra, un widget ou un contenu) était pris pour une carte intégrée, d'où une fausse erreur « Google Maps détecté mais absent de WPConsent ». Seules les intégrations comptent : iframe `/maps/embed`, ancien format `?output=embed` (bloc carte Spectra), API JavaScript Maps, bloc `uagb/google-map`.
+- Correctif : dans les scripts en ligne, le scanner ne compte plus comme intégration un lien vers un profil ou une fiche (YouTube, Google Maps, Calendly, Facebook, Instagram) ; seules les adresses d'intégration ou de chargeur comptent.
 
 **5.1.1**
 - Correctif : hébergeur inconnu publié « Hébergeur à renseigner. : Hébergement du site et des données (Union européenne) » dans les sous-traitants ; plus de pays affirmé, plus de place dans les transferts hors UE, ni de point parasite dans les tableaux des formulaires.
