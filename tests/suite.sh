@@ -4,7 +4,7 @@
 set -uo pipefail
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
-W="$("$REPO/tests/install-wp.sh" "${1:?dossier WordPress de test}")"
+W="$(bash "$REPO/tests/install-wp.sh" "${1:?dossier WordPress de test}")" && [ -n "$W" ] || { echo "Installation du WordPress de test impossible" >&2; exit 1; }
 WP="php $W/cache/wp-cli.phar --path=$W/site --quiet"
 PLUGINS="$W/site/wp-content/plugins"
 
