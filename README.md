@@ -4,7 +4,7 @@ Plugin WordPress qui centralise les coordonnées d'un site, génère ses pages l
 
 Développé pour industrialiser la production de sites vitrines : les coordonnées sont saisies une seule fois dans un écran d'administration, puis diffusées partout via des shortcodes. Un changement de numéro de téléphone se répercute sur l'ensemble du site sans toucher au contenu.
 
-**Version courante :** 6.0.2 · **WordPress :** 5.3+ (ability MCP : 6.9+), testé sur 7.2 · **PHP :** 7.4+
+**Version courante :** 6.0.3 · **WordPress :** 5.3+ (ability MCP : 6.9+), testé sur 7.2 · **PHP :** 7.4+
 
 ---
 
@@ -255,6 +255,10 @@ GPL v2 ou ultérieure, comme WordPress.
 ---
 
 ## Historique
+
+**6.0.3**
+- Correctif (texte proposé) : une commune ou une ville seule devenait « adresse postale », ce qui annonçait une adresse complète non collectée. « Adresse postale » n'est plus proposé que si une rue ou une adresse est demandée ; sinon le libellé est repris tel quel. Les sigles restent en capitales (CV, SIRET, TVA...).
+- Correctif : deux requêtes simultanées pouvaient archiver deux fois la même version d'une page légale. Verrou pendant le contrôle et relecture en base de la dernière empreinte archivée avant d'archiver.
 
 **6.0.2**
 - Nouveau : les mentions légales rappellent que le médiateur de la consommation doit être saisi dans l'année qui suit la réclamation écrite (article L.612-2 du Code de la consommation), en français et en anglais. Les sites qui affichent un médiateur auront une nouvelle version archivée.

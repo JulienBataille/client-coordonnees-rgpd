@@ -15,6 +15,7 @@ class CCRGPD_Versions
     public const OPTION = 'ccrgpd_versions';
     public const CRON = 'ccrgpd_daily_versions';
     public const KEEP = 30;
+    private const LOCK = 'ccrgpd_versions_lock';
 
     /** Document => [shortcode, clé de titre] */
     public const DOCS = [
@@ -159,6 +160,34 @@ class CCRGPD_Versions
      */
     public static function check()
     {
+        // Deux requêtes simultanées archiveraient la même version : verrou atomique (clé unique de la table des options)
+        if (!add_option(self::LOCK, time(), '', false)) {
+            if (time() - (int) get_option(self::LOCK) < 60) return [];
+            update_option(self::LOCK, time(), false);
+        }
+        try {
+            return self::do_check();
+        } finally {
+            delete_option(self::LOCK);
+        }
+    }
+
+    /** Empreinte de la dernière version archivée d'un document, lue en base (pas de cache objet) */
+    private static function last_archived_hash($doc)
+    {
+        global $wpdb;
+        return (string) $wpdb->get_var($wpdb->prepare(
+            "SELECT h.meta_value FROM {$wpdb->posts} p
+             JOIN {$wpdb->postmeta} d ON d.post_id = p.ID AND d.meta_key = '_ccrgpd_doc' AND d.meta_value = %s
+             JOIN {$wpdb->postmeta} h ON h.post_id = p.ID AND h.meta_key = '_ccrgpd_hash'
+             WHERE p.post_type = %s ORDER BY p.ID DESC LIMIT 1",
+            $doc, self::POST_TYPE
+        ));
+    }
+
+    private static function do_check()
+    {
+        wp_cache_delete(self::OPTION, 'options');
         $state = self::state();
         $changed = [];
         foreach (self::DOCS as $doc => $def) {
@@ -171,6 +200,12 @@ class CCRGPD_Versions
             $html = self::render($doc);
             $hash = self::fingerprint($html);
             if (($state[$doc]['hash'] ?? '') === $hash) continue;
+            if (self::last_archived_hash($doc) === $hash && !empty($state[$doc])) {
+                // Déjà archivée par une autre requête : l'état lu était périmé, on ne double pas l'archive
+                $state[$doc]['hash'] = $hash;
+                $stale = true;
+                continue;
+            }
 
             $now = time();
             $id = wp_insert_post([
@@ -187,7 +222,7 @@ class CCRGPD_Versions
                 self::purge_page($page);
             }
         }
-        if ($changed) {
+        if ($changed || !empty($stale)) {
             update_option(self::OPTION, $state, false);
         }
         return $changed;

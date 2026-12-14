@@ -115,8 +115,16 @@ $cid = ccrgpd_test_form('Candidature spontanée', [
 ccrgpd_refresh();
 $cform = CCRGPD_Shortcodes::get_all_forms()['forminator_' . $cid];
 $cproposed = wp_strip_all_tags(CCRGPD_Shortcodes::proposed_data_html($cform));
-ccrgpd_assert('« CV » en données professionnelles', (bool) preg_match('/Données professionnelles : [^\n]*cv/iu', $cproposed), $cproposed);
-ccrgpd_assert('« Commune » dans l\'identité et les coordonnées', (bool) preg_match('/Identité et coordonnées : [^\n]*(commune|adresse)/iu', $cproposed) && stripos($cproposed, 'Informations sur votre demande') === false, $cproposed);
+ccrgpd_assert('« CV » en données professionnelles, sigle en capitales', (bool) preg_match('/Données professionnelles : [^\n]*\bCV\b/u', $cproposed), $cproposed);
+ccrgpd_assert('commune seule : « commune », pas « adresse postale »', (bool) preg_match('/Identité et coordonnées : [^\n]*commune/u', $cproposed) && strpos($cproposed, 'adresse postale') === false && stripos($cproposed, 'Informations sur votre demande') === false, $cproposed);
+$aid = ccrgpd_test_form('Livraison', [
+    ['type' => 'text', 'field_label' => 'Adresse'],
+    ['type' => 'text', 'field_label' => 'Commune'],
+    ['type' => 'text', 'field_label' => 'Code postal'],
+]);
+ccrgpd_refresh();
+$aproposed = wp_strip_all_tags(CCRGPD_Shortcodes::proposed_data_html(CCRGPD_Shortcodes::get_all_forms()['forminator_' . $aid]));
+ccrgpd_assert('rue ou adresse demandée : « adresse postale » une seule fois', substr_count($aproposed, 'adresse postale') === 1 && strpos($aproposed, 'commune') === false, $aproposed);
 ccrgpd_assert('formulaire déjà validé : texte figé malgré la nouvelle analyse', strpos(ccrgpd_policy(), 'Nom, e-mail, téléphone') !== false);
 
 // ---------- Médiation : délai d'un an ----------
@@ -185,6 +193,18 @@ CCRGPD_Versions::on_plugin_version();
 CCRGPD_Versions::check();
 $state = CCRGPD_Versions::state();
 ccrgpd_assert('nouvelle version : texte archivé', ($state['politique']['hash'] ?? '') === CCRGPD_Versions::fingerprint(CCRGPD_Versions::render('politique')) && get_option('ccrgpd_versions_plugin') === CCRGPD_VERSION);
+$count = function () { return count(get_posts(['post_type' => CCRGPD_Versions::POST_TYPE, 'post_status' => 'private', 'meta_key' => '_ccrgpd_doc', 'meta_value' => 'politique', 'numberposts' => -1, 'fields' => 'ids'])); };
+$before = $count();
+$good = CCRGPD_Versions::state()['politique']['hash'];
+$st = CCRGPD_Versions::state(); $st['politique']['hash'] = 'lu-perime'; update_option(CCRGPD_Versions::OPTION, $st, false);
+CCRGPD_Versions::check();
+ccrgpd_assert('état périmé (requête simultanée) : pas de doublon d\'archive', $count() === $before && CCRGPD_Versions::state()['politique']['hash'] === $good, $before . ' -> ' . $count());
+add_option('ccrgpd_versions_lock', time(), '', false);
+$st = CCRGPD_Versions::state(); $st['politique']['hash'] = 'autre'; update_option(CCRGPD_Versions::OPTION, $st, false);
+ccrgpd_assert('verrou posé : contrôle ignoré', CCRGPD_Versions::check() === [] && CCRGPD_Versions::state()['politique']['hash'] === 'autre');
+delete_option('ccrgpd_versions_lock');
+CCRGPD_Versions::check();
+ccrgpd_assert('verrou levé : contrôle repris', CCRGPD_Versions::state()['politique']['hash'] === $good && $count() === $before && !get_option('ccrgpd_versions_lock'));
 ccrgpd_assert('archive : version du plugin notée', get_post_meta((int) $state['politique']['post'], '_ccrgpd_plugin', true) === CCRGPD_VERSION);
 
 // ---------- Plus aucune trace du scanner ----------

@@ -383,6 +383,13 @@ class CCRGPD_Form_Analyzer
      * Simplifie les labels de champs pour éviter les redondances
      * Ex: "adresse postale, ville, code postal" → "adresse postale"
      */
+    /** Libellé en minuscules, sigles conservés (CV, SIRET, TVA...) */
+    private static function lower_label($label)
+    {
+        $lower = mb_strtolower(trim((string) $label), 'UTF-8');
+        return preg_replace_callback('/\\b(cv|siret|siren|tva|rcs|rib|iban|ape|naf)\\b/u', function ($m) { return strtoupper($m[1]); }, $lower);
+    }
+
     private static function simplifyFieldLabels($fields)
     {
         $simplified = [];
@@ -394,6 +401,8 @@ class CCRGPD_Form_Analyzer
         // Mots-clés pour regrouper. Pas « pays » ni « country » : un pays ou un département seul n'est pas une adresse postale
         // (les sous-champs d'un champ adresse sont déjà regroupés par leur type dans analyze())
         $addressKeywords = ['adresse', 'ville', 'commune', 'city', 'code postal', 'cp', 'zip', 'rue', 'street', 'postale'];
+        // « Adresse postale » seulement si une rue ou une adresse est demandée : une commune ou une ville seule s'écrit telle quelle
+        $streetKeywords = ['adresse', 'address', 'rue', 'street', 'postale'];
         $nameKeywords = ['prénom', 'prenom', 'nom de famille', 'firstname', 'lastname'];
         
         $match = function ($text, $keywords) {
@@ -403,8 +412,17 @@ class CCRGPD_Form_Analyzer
             return false;
         };
 
+        $hasStreet = false;
         foreach ($fields as $field) {
-            $lower = mb_strtolower(trim($field), 'UTF-8');
+            $n = self::normalize($field);
+            if ($match($n, $streetKeywords) && !$match($n, $emailKeywords)) {
+                $hasStreet = true;
+                break;
+            }
+        }
+
+        foreach ($fields as $field) {
+            $lower = self::lower_label($field);
             $norm = self::normalize($field);
 
             // E-mail en premier : « Adresse e-mail » ne doit pas devenir « adresse postale »
@@ -417,7 +435,7 @@ class CCRGPD_Form_Analyzer
             }
             
             // Vérifier si c'est un champ d'adresse
-            if ($match($norm, $addressKeywords)) {
+            if ($hasStreet && $match($norm, $addressKeywords)) {
                 if (!$hasAddress) {
                     $simplified[] = 'adresse postale';
                     $hasAddress = true;
