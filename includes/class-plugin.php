@@ -3,13 +3,6 @@ defined('ABSPATH') || exit;
 
 class CCRGPD_Plugin
 {
-    /** Options modifiées sans effet sur les pages publiques */
-    private const NOT_DISPLAYED = ['ccrgpd_trackers_verified', 'ccrgpd_scan_urls'];
-
-    /** Options dont la modification invalide les détections (traceurs, intégration des formulaires) */
-    private const SCANNED_OPTIONS = ['astra-settings', 'ihaf_insert_header', 'ihaf_insert_body', 'ihaf_insert_footer',
-        'widget_custom_html', 'widget_text', 'widget_block', 'ccrgpd_trackers', 'ccrgpd_matomo_mode'];
-
     private static $flush_scheduled = false;
 
     public static function init()
@@ -23,23 +16,18 @@ class CCRGPD_Plugin
         CCRGPD_SEOPress::register();
         CCRGPD_Tools::register();
         CCRGPD_Abilities::register();
-        CCRGPD_Scanner::register();
         CCRGPD_WPConsent::register();
         CCRGPD_Versions::register();
         CCRGPD_Hosting::register();
 
+        // Passage en 6.0 : après le chargement des formulaires, de WPConsent et des shortcodes
+        add_action('init', ['CCRGPD_Migration', 'maybe_run'], 99);
+
+        // Toutes les options du plugin ont un effet public (la case « Vérification » pilote la section Cookies)
         foreach (self::displayed_options() as $option) {
             add_action('update_option_' . $option, [__CLASS__, 'schedule_page_cache_flush'], 10, 0);
             add_action('add_option_' . $option, [__CLASS__, 'schedule_page_cache_flush'], 10, 0);
         }
-
-        // Détections en cache 12 h : invalidées quand un contenu, un widget ou une extension change
-        add_action('save_post', [__CLASS__, 'flush_scans_on_save'], 10, 2);
-        add_action('deleted_post', [__CLASS__, 'flush_scans']);
-        add_action('trashed_post', [__CLASS__, 'flush_scans']);
-        add_action('activated_plugin', [__CLASS__, 'flush_scans']);
-        add_action('deactivated_plugin', [__CLASS__, 'flush_scans']);
-        add_action('updated_option', [__CLASS__, 'flush_scans_on_option']);
 
         // MCP (MATRYS MCP Bridge, ability matrys/option) : client_*, matrys_* et ccrgpd_* sont déjà
         // sur la liste blanche du bridge ; on y ajoute les réglages de l'onglet RGPD.
@@ -48,7 +36,7 @@ class CCRGPD_Plugin
 
     public static function displayed_options()
     {
-        return array_merge(array_diff(array_keys(CCRGPD_Settings::MAIN), self::NOT_DISPLAYED), ['rgpd_settings']);
+        return array_merge(array_keys(CCRGPD_Settings::MAIN), ['rgpd_settings']);
     }
 
     /**
@@ -60,6 +48,13 @@ class CCRGPD_Plugin
     {
         $version = (int) get_option('ccrgpd_db_version', 0);
         if ($version >= CCRGPD_Constants::DB_VERSION) {
+            return;
+        }
+
+        // Installation neuve : rien n'a jamais été publié, donc rien à reprendre ni à valider d'office
+        // (sans ce test, la migration 6.0 validerait les formulaires d'un site existant qui découvre le plugin)
+        if ($version === 0 && !get_option('rgpd_settings') && !get_option('client_raison_sociale') && !get_option('client_email')) {
+            update_option('ccrgpd_db_version', CCRGPD_Migration::VERSION);
             return;
         }
 
@@ -122,31 +117,10 @@ class CCRGPD_Plugin
         }
     }
 
-    public static function flush_scans()
-    {
-        CCRGPD_Trackers::flush_cache();
-        CCRGPD_Form_Usage::flush_cache();
-    }
-
-    public static function flush_scans_on_save($post_id, $post = null)
-    {
-        if (wp_is_post_revision($post_id) || wp_is_post_autosave($post_id)) return;
-        self::flush_scans();
-    }
-
-    public static function flush_scans_on_option($option)
-    {
-        if (in_array($option, self::SCANNED_OPTIONS, true) || strpos((string) $option, 'theme_mods_') === 0) {
-            self::flush_scans();
-        }
-    }
-
     public static function deactivate()
     {
-        CCRGPD_Scanner::unschedule();
         CCRGPD_Versions::unschedule();
         CCRGPD_Hosting::unschedule();
-        wp_clear_scheduled_hook(CCRGPD_WPConsent::SYNC_EVENT);
     }
 
     public static function activate()

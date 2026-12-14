@@ -3,7 +3,7 @@
  * Plugin Name: Coordonnées & RGPD - By MATRYS
  * Plugin URI: https://github.com/JulienBataille/client-coordonnees-rgpd
  * Description: Coordonnées client/agence, mentions légales, politique de confidentialité, déclaration d'accessibilité et contrôles de conformité (LCEN, RGPD, Code de la consommation).
- * Version: 5.1.3
+ * Version: 6.0.0
  * Author: MATRYS - Julien Bataillé
  * Author URI: https://matrys.fr
  * Text Domain: client-coordonnees
@@ -14,7 +14,7 @@
 
 defined('ABSPATH') || exit;
 
-define('CCRGPD_VERSION', '5.1.3');
+define('CCRGPD_VERSION', '6.0.0');
 define('CCRGPD_PATH', plugin_dir_path(__FILE__));
 define('CCRGPD_URL', plugin_dir_url(__FILE__));
 
@@ -27,10 +27,9 @@ require_once CCRGPD_PATH . 'includes/class-api-entreprises.php';
 require_once CCRGPD_PATH . 'includes/class-form-analyzer.php';
 require_once CCRGPD_PATH . 'includes/class-forminator-privacy.php';
 require_once CCRGPD_PATH . 'includes/class-retention.php';
-require_once CCRGPD_PATH . 'includes/class-form-usage.php';
 require_once CCRGPD_PATH . 'includes/class-trackers.php';
 require_once CCRGPD_PATH . 'includes/class-processors.php';
-require_once CCRGPD_PATH . 'includes/class-scanner.php';
+require_once CCRGPD_PATH . 'includes/class-migration.php';
 require_once CCRGPD_PATH . 'includes/class-wpconsent.php';
 require_once CCRGPD_PATH . 'includes/class-versions.php';
 require_once CCRGPD_PATH . 'includes/class-hosting.php';

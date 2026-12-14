@@ -72,7 +72,7 @@ La mise à jour en 6.0 ne doit modifier aucune page publique d'aucun site.
    - Sous-traitants publiés (onglet marqué comme configuré).
    - Traceurs publiés, si la liste ne vient pas de WPConsent.
    - Tout est marqué validé, avec l'origine « migration » (distincte d'une validation faite par une personne) : aucune alerte de relecture sur le parc, rien ne change à l'écran public. L'origine reste visible dans l'onglet et dans l'ability `ccrgpd/status`, pour retrouver plus tard les sites jamais relus.
-2. **Contrôle par empreinte** : la migration calcule l'empreinte des pages légales avant et après (mécanisme de `class-versions`). Si elle diffère, la migration ne termine pas, garde l'ancien comportement et lève une alerte. La date « Dernière mise à jour » ne bouge donc pas.
+2. **Contrôle par empreinte** : en fin de migration, l'empreinte de chaque page légale est comparée à la dernière version archivée par la 5.x (mécanisme de `class-versions`). Revenir en arrière automatiquement n'est pas possible proprement (les réglages 5.x et 6.0 ne cohabitent pas) : un écart lève une erreur dans l'onglet Conformité et figure dans le rapport `ccrgpd/status`, la version précédente restant consultable dans l'historique. La garantie avant publication vient du test `tests/migration.sh` (six profils, aucun écart admis) et de la préversion sur préprod. *(Formulation corrigée pendant la réalisation.)*
 3. **Nettoyage** : suppression de l'option `ccrgpd_scan`, des transients de détection et des tâches planifiées du scan et de la synchronisation WPConsent.
 
 ## 5. Façon de travailler

@@ -225,19 +225,7 @@ class CCRGPD_Shortcodes
             $config = $rgpd['forms'][$id] ?? [];
             $suggestions = CCRGPD_Form_Analyzer::getSuggestions($f['name']);
 
-            $override = trim((string) ($config['data_override'] ?? ''));
-            if ($override !== '') {
-                $dataText = nl2br(esc_html($override));
-            } elseif (!empty($f['analysis']['categories'])) {
-                $dataText = CCRGPD_Form_Analyzer::generateLegalText($f['analysis']);
-            } else {
-                $dataText = esc_html(implode(', ', array_map(function ($field) {
-                    if (is_array($field)) {
-                        return $field['label'] ?: (CCRGPD_Constants::FIELD_TYPES[$field['type']] ?? $field['type']);
-                    }
-                    return CCRGPD_Constants::FIELD_TYPES[$field] ?? $field;
-                }, $f['fields'])));
-            }
+            $dataText = self::form_data_html($f, $config);
 
             $third = array_filter([CCRGPD_Processors::names_for_form($f, $config), trim((string) ($config['third_party'] ?? ''))]);
 
@@ -264,6 +252,60 @@ class CCRGPD_Shortcodes
             ]);
         }
         return $out;
+    }
+
+    /**
+     * « Données collectées » publiées pour un formulaire (HTML) : texte saisi, sinon texte validé (figé à la
+     * validation), sinon phrase générique. La détection ne publie jamais directement : elle propose.
+     */
+    public static function form_data_html($f, $config)
+    {
+        $override = trim((string) ($config['data_override'] ?? ''));
+        if ($override !== '') {
+            return nl2br(esc_html($override));
+        }
+        if (!empty($config['validation']) && isset($config['data_auto']) && $config['data_auto'] !== '') {
+            return (string) $config['data_auto'];
+        }
+        return esc_html(self::t('pc_form_data_generic'));
+    }
+
+    /** Texte proposé par l'analyse des champs (HTML), figé quand le formulaire est validé */
+    public static function proposed_data_html($f)
+    {
+        if (!empty($f['analysis']['categories'])) {
+            return CCRGPD_Form_Analyzer::generateLegalText($f['analysis']);
+        }
+        return esc_html(implode(', ', array_map(function ($field) {
+            if (is_array($field)) {
+                return $field['label'] ?: (CCRGPD_Constants::FIELD_TYPES[$field['type']] ?? $field['type']);
+            }
+            return CCRGPD_Constants::FIELD_TYPES[$field] ?? $field;
+        }, (array) $f['fields'])));
+    }
+
+    /** Empreinte des champs d'un formulaire (type et libellé) : un champ ajouté, retiré ou renommé la change */
+    public static function form_fingerprint($f)
+    {
+        return md5((string) wp_json_encode(array_map(function ($field) {
+            return is_array($field) ? [(string) ($field['type'] ?? ''), (string) ($field['label'] ?? '')] : (string) $field;
+        }, (array) ($f['fields'] ?? []))));
+    }
+
+    /**
+     * État de validation d'un formulaire
+     *
+     * @return array ['state' => none|valid|stale, 'by' => migration|identifiant, 'at' => timestamp]
+     */
+    public static function form_validation($f, $config)
+    {
+        $v = $config['validation'] ?? null;
+        if (!is_array($v) || empty($v['at'])) {
+            // Texte saisi à la main sans validation enregistrée : c'est une déclaration, pas une détection
+            return ['state' => trim((string) ($config['data_override'] ?? '')) !== '' ? 'valid' : 'none', 'by' => '', 'at' => 0];
+        }
+        $state = ($v['fields'] ?? '') === self::form_fingerprint($f) ? 'valid' : 'stale';
+        return ['state' => $state, 'by' => (string) ($v['by'] ?? ''), 'at' => (int) $v['at']];
     }
 
     private static function treatment_table($r)

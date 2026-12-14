@@ -1,0 +1,43 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php: ['7.4', '8.3']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          tools: none
+      - name: Syntaxe PHP
+        run: find . -name '*.php' -not -path './tests/*' -print0 | xargs -0 -n1 php -l
+
+  wordpress:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_sqlite, sqlite3, mbstring, zip, intl
+          tools: none
+      - name: Cache des archives WordPress
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/wp/cache
+          key: wp-${{ github.run_id }}
+          restore-keys: wp-
+      - name: Migration depuis la dernière 5.x (aucune page publique ne doit changer)
+        run: bash tests/migration.sh "${{ runner.temp }}/wp"
+      - name: Tests fonctionnels
+        run: bash tests/suite.sh "${{ runner.temp }}/wp"

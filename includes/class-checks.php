@@ -132,32 +132,26 @@ class CCRGPD_Checks
             $add('error', 'cookies', 'unmanaged', sprintf('Traceurs déclarés sans gestionnaire de consentement (%s) : site non conforme. Règle MATRYS : un traceur, c\'est WPConsent.', $names));
         }
         if ($situation === 'undeclared') {
-            $names = implode(', ', array_map($label, CCRGPD_Trackers::detected_consent_keys()));
-            $add('error', 'cookies', 'undeclared', sprintf('Traceurs détectés sans gestionnaire de consentement ni déclaration (%s) : la politique ne peut pas les lister. Installez WPConsent (règle MATRYS : un traceur, c\'est WPConsent) ou retirez-les.', $names));
+            $keys = CCRGPD_Trackers::detected_consent_keys();
+            if ($keys) {
+                $add('error', 'cookies', 'undeclared', sprintf('Traceurs détectés sans gestionnaire de consentement ni déclaration (%s) : la politique ne peut pas les lister. Installez WPConsent (règle MATRYS : un traceur, c\'est WPConsent) ou retirez-les.', implode(', ', array_map($label, $keys))));
+            } else {
+                $add('warning', 'cookies', 'unverified', 'Situation des cookies non vérifiée : la politique publie une mention prudente. Vérifiez dans le navigateur (cookies, stockage, appels vers d\'autres domaines) puis indiquez « Vérifié » dans l\'onglet Cookies & traceurs, ou déclarez les services.');
+            }
         }
-        if ($situation === 'none' && !get_option('ccrgpd_trackers_verified')) {
-            $add('warning', 'cookies', 'verify', 'Aucun traceur détecté : vérifiez dans le navigateur (cookies, stockage, appels vers d\'autres domaines) puis cochez « Vérifié » dans l\'onglet Cookies & traceurs.');
-        }
-
         if ($wpc) {
             foreach ($gaps['missing'] as $k => $sources) {
-                $from_gtm = (bool) array_filter((array) $sources, function ($src) { return strpos($src, 'Conteneur GTM-') !== false; });
                 if (empty(CCRGPD_WPConsent::SLUGS[$k])) {
                     $how = 'à ajouter à la main dans WPConsent (absent de sa bibliothèque)';
-                } elseif ($from_gtm && CCRGPD_WPConsent::auto_update()) {
-                    $how = 'ajout automatique au prochain scan, ou bouton « Ajouter à WPConsent » (onglet Cookies & traceurs)';
                 } else {
                     $how = 'bouton « Ajouter à WPConsent » dans l\'onglet Cookies & traceurs';
                 }
                 $where = $sources ? ' (' . implode(' ; ', array_slice((array) $sources, 0, 2)) . ')' : '';
                 $add('error', 'cookies', 'wpc_missing_' . $k, sprintf('%s détecté%s mais absent de WPConsent : la bannière ne le gère pas et la politique ne le liste pas. %s.', $label($k), $where, ucfirst($how)));
             }
-            foreach ($gaps['unseen'] as $k) {
-                $add('info', 'cookies', 'wpc_unseen_' . $k, sprintf('%s est listé dans WPConsent mais n\'a été vu nulle part au dernier scan complet. Ne le retirez pas sur cette seule base : vérifiez le conteneur GTM et les pages concernées.', $label($k)));
-            }
             foreach (CCRGPD_WPConsent::added_log() as $k => $entry) {
                 if (time() - (int) ($entry['time'] ?? 0) < 30 * DAY_IN_SECONDS) {
-                    $add('info', 'cookies', 'wpc_added_' . $k, sprintf('%s ajouté à WPConsent le %s (%s) : vérifiez sa catégorie et ses cookies.', $label($k), wp_date('d/m/Y', (int) $entry['time']), ($entry['source'] ?? '') === 'gtm' ? 'balise du conteneur GTM, ajout automatique' : 'ajout manuel'));
+                    $add('info', 'cookies', 'wpc_added_' . $k, sprintf('%s ajouté à WPConsent le %s (%s) : vérifiez sa catégorie et ses cookies.', $label($k), wp_date('d/m/Y', (int) $entry['time']), ($entry['source'] ?? '') === 'gtm' ? 'balise du conteneur GTM, ajout automatique (version antérieure à 6.0)' : 'ajout manuel'));
                 }
             }
             $unknown = array_values(array_unique(array_map(function ($s) { return $s['name']; }, array_filter(CCRGPD_WPConsent::inventory(), function ($s) { return $s['key'] === ''; }))));
@@ -165,7 +159,7 @@ class CCRGPD_Checks
                 $add('info', 'rgpd', 'wpc_unknown', sprintf('Services WPConsent hors catalogue (%s) : listés par la bannière et la politique, mais leur éditeur n\'est pas ajouté d\'office aux sous-traitants. Ajoutez-le dans l\'onglet Registre RGPD s\'il reçoit des données.', implode(', ', $unknown)));
             }
             if (!CCRGPD_WPConsent::inventory()) {
-                $add('warning', 'cookies', 'wpc_empty', 'WPConsent ne liste encore aucun service : lancez son scan (WPConsent > Scanner) puis le scan du plugin.');
+                $add('warning', 'cookies', 'wpc_empty', 'WPConsent ne liste encore aucun service : lancez son scan (WPConsent > Scanner).');
             }
         } elseif (CCRGPD_Trackers::has_cmp() && $gaps['missing']) {
             $add('warning', 'cookies', 'declared_missing', sprintf('Détectés mais non déclarés : %s.', implode(', ', array_map($label, array_keys($gaps['missing'])))));
@@ -186,49 +180,9 @@ class CCRGPD_Checks
             }
         }
 
-        // ---------- Scanner ----------
-        $scan = CCRGPD_Scanner::results();
-        if (!$scan) {
-            $add('warning', 'cookies', 'scan_none', 'Le site n\'a jamais été scanné : lancez le scan (onglet Cookies & traceurs) pour vérifier ce que les pages chargent réellement.');
-        } else {
-            if (time() - (int) $scan['date'] > 35 * DAY_IN_SECONDS) {
-                $add('info', 'cookies', 'scan_old', sprintf('Dernier scan le %s : le scan hebdomadaire ne tourne pas (WP-Cron désactivé ?).', wp_date('d/m/Y', (int) $scan['date'])));
-            }
-            $failed = array_filter($scan['pages'], function ($p) { return $p['error'] !== ''; });
-            if ($scan['pages'] && count($failed) === count($scan['pages'])) {
-                $add('error', 'cookies', 'scan_failed', 'Le site n\'a pas pu charger ses propres pages (pare-feu, mot de passe, maintenance) : scan impossible. Première erreur : ' . reset($failed)['error']);
-            } elseif ($failed) {
-                $add('warning', 'cookies', 'scan_partial', sprintf('%d page(s) non chargée(s) au dernier scan : %s.', count($failed), implode(', ', array_map(function ($p) { return CCRGPD_Scanner::path_label($p['url']) . ' (' . $p['error'] . ')'; }, array_slice($failed, 0, 3)))));
-            }
-            $svc = (array) $scan['services'];
-            if (isset($svc['gfonts'])) {
-                $add('warning', 'cookies', 'gfonts', 'Polices Google chargées depuis les serveurs de Google : l\'adresse IP de chaque visiteur leur est transmise. Activez le chargement local (Astra : « Load Google Fonts Locally »).');
-            }
-            if (isset($svc['recaptcha'])) {
-                $add('warning', 'cookies', 'recaptcha', 'Google reCAPTCHA chargé : soumis au consentement, à remplacer par Cloudflare Turnstile.');
-            }
-            if (isset($svc['wp_emoji'])) {
-                $add('info', 'cookies', 'wp_emoji', 'Script des émojis WordPress actif (images servies par s.w.org) : à retirer (préréglage W3TC de l\'agence).');
-            }
-            if (isset($svc['gravatar'])) {
-                $add('info', 'cookies', 'gravatar', 'Gravatar affiché : l\'adresse IP des visiteurs est transmise à Automattic (États-Unis) avec chaque avatar.');
-            }
-            $unknown = CCRGPD_Scanner::unknown_hosts($scan);
-            if ($unknown) {
-                $add('info', 'cookies', 'unknown_hosts', 'Domaines tiers non identifiés chargés par les pages : ' . implode(', ', array_slice($unknown, 0, 8)) . (count($unknown) > 8 ? '...' : '') . '. Vérifiez s\'ils déposent des traceurs ou reçoivent des données.');
-            }
-            foreach ((array) $scan['gtm'] as $id => $g) {
-                if (empty($g['ok'])) {
-                    $add('info', 'cookies', 'gtm_error_' . $id, sprintf('Conteneur %s non lu : %s.', $id, $g['error'] ?: 'erreur inconnue'));
-                    continue;
-                }
-                $google = array_intersect(array_keys($g['services']), ['ga4', 'gads']);
-                if ($google && empty($g['consent_template']) && empty($scan['consent_default_html']) && CCRGPD_Trackers::has_cmp()) {
-                    $add('info', 'cookies', 'gtm_consent_' . $id, sprintf('Conteneur %s : aucun état de consentement par défaut repéré (ni modèle de consentement dans le conteneur, ni gtag(\'consent\', \'default\') dans la page). À vérifier avec Tag Assistant.', $id));
-                }
-            }
+        if (isset($detected['recaptcha'])) {
+            $add('warning', 'cookies', 'recaptcha', 'Google reCAPTCHA configuré dans Forminator : soumis au consentement, à remplacer par Cloudflare Turnstile.');
         }
-
         // ---------- Formulaires ----------
         $rgpd = get_option('rgpd_settings', []);
         foreach (CCRGPD_Shortcodes::get_all_forms() as $id => $f) {
@@ -242,10 +196,13 @@ class CCRGPD_Checks
             if ($basis === 'consent' && empty($f['has_consent'])) {
                 $add('warning', 'rgpd', 'consent_' . $id, $label . ' : base légale « consentement » sans case de consentement dans le formulaire.');
             }
-            if (!CCRGPD_Form_Usage::where($id)) {
-                $add('info', 'rgpd', 'usage_' . $id, $label . ' : intégré sur aucune page détectée. S\'il n\'est plus utilisé, désactivez-le dans l\'onglet RGPD.');
+            $v = CCRGPD_Shortcodes::form_validation($f, $config);
+            if ($v['state'] === 'none') {
+                $add('warning', 'rgpd', 'validation_' . $id, $label . ' : données collectées non validées, la politique publie la phrase générique. Relisez le texte proposé et validez-le dans l\'onglet RGPD.');
+            } elseif ($v['state'] === 'stale') {
+                $add('warning', 'rgpd', 'stale_' . $id, $label . ' : les champs ont changé depuis la validation du ' . wp_date('d/m/Y', $v['at']) . ', le texte publié peut ne plus correspondre. Relisez et validez à nouveau.');
             }
-            if (!empty($f['analysis']['unrecognized']) && trim((string) ($config['data_override'] ?? '')) === '') {
+            if ($v['state'] === 'none' && !empty($f['analysis']['unrecognized']) && trim((string) ($config['data_override'] ?? '')) === '') {
                 $add('info', 'rgpd', 'fields_' . $id, $label . ' : champs sans catégorie publiés sous « Informations sur votre demande », à relire.');
             }
             $purpose = trim((string) ($config['purpose'] ?? '')) ?: CCRGPD_Form_Analyzer::getSuggestions($f['name'])['purpose'];
@@ -264,12 +221,21 @@ class CCRGPD_Checks
 
         // ---------- Sous-traitants ----------
         $p = CCRGPD_Processors::settings();
+        if (!$p['configured'] && CCRGPD_Processors::detected()) {
+            $add('warning', 'rgpd', 'processors_unset', 'Sous-traitants jamais enregistrés : les sous-traitants détectés (' . implode(', ', array_map(function ($k) { return CCRGPD_Processors::CATALOG[$k]['name'] ?? $k; }, array_keys(CCRGPD_Processors::detected()))) . ') ne sont pas publiés tant que la liste de l\'onglet RGPD n\'est pas enregistrée.');
+        }
         if ($p['configured']) {
             foreach (CCRGPD_Processors::detected() as $key => $why) {
                 if (!in_array($key, (array) $p['enabled'], true)) {
                     $add('warning', 'rgpd', 'processor_' . $key, sprintf('Sous-traitant détecté mais non déclaré : %s (%s).', CCRGPD_Processors::CATALOG[$key]['name'] ?? $key, $why));
                 }
             }
+        }
+
+        // ---------- Passage en 6.0 ----------
+        $report = CCRGPD_Migration::report();
+        if (!empty($report['changed'])) {
+            $add('error', 'outils', 'migration_changed', 'Le passage en 6.0 a modifié le texte publié de : ' . implode(', ', (array) $report['changed']) . '. La version précédente est conservée dans l\'historique (onglet Outils) : comparez et corrigez les réglages.');
         }
 
         // ---------- SEO ----------
@@ -280,29 +246,6 @@ class CCRGPD_Checks
         }
 
         return self::$cache = apply_filters('ccrgpd_checks', $c);
-    }
-
-    /** Résumé du dernier scan pour l'ability */
-    private static function scan_summary()
-    {
-        $scan = CCRGPD_Scanner::results();
-        if (!$scan) return null;
-        $gtm = [];
-        foreach ((array) $scan['gtm'] as $id => $g) {
-            $gtm[$id] = ['read' => !empty($g['ok']), 'version' => $g['version'] ?? '', 'tag_types' => $g['types'] ?? [], 'tag_ids' => $g['ids'] ?? [], 'consent_template' => !empty($g['consent_template']), 'error' => $g['error'] ?? ''];
-        }
-        return [
-            'date' => gmdate('c', (int) $scan['date']),
-            'source' => $scan['source'],
-            'complete' => (bool) $scan['complete'],
-            'pages' => $scan['pages'],
-            'services' => $scan['services'],
-            'third_party_hosts' => $scan['hosts'],
-            'unknown_hosts' => CCRGPD_Scanner::unknown_hosts($scan),
-            'server_cookies' => array_keys((array) $scan['cookies']),
-            'gtm' => $gtm,
-            'wpconsent' => $scan['wpconsent'],
-        ];
     }
 
     public static function counts($checks = null)
@@ -331,7 +274,7 @@ class CCRGPD_Checks
                 'retention' => CCRGPD_Retention::resolve($f, $config)['label'],
                 'turnstile' => !empty($f['turnstile']),
                 'has_consent_field' => !empty($f['has_consent']),
-                'embedded_on' => array_values(array_unique(array_map(function ($w) { return $w['title']; }, CCRGPD_Form_Usage::where($id)))),
+                'validation' => CCRGPD_Shortcodes::form_validation($f, $config),
             ];
         }
         $trackers = [];
@@ -363,16 +306,16 @@ class CCRGPD_Checks
             'trackers_source' => CCRGPD_Trackers::source(),
             'trackers' => $trackers,
             'wpconsent' => CCRGPD_WPConsent::active() ? [
-                'auto_update' => CCRGPD_WPConsent::auto_update(),
                 'services' => array_map(function ($s) { return ['name' => $s['name'], 'category' => $s['category'], 'key' => $s['key'] ?: null]; }, CCRGPD_WPConsent::inventory()),
                 'added_by_plugin' => CCRGPD_WPConsent::added_log(),
             ] : null,
-            'gaps' => ['missing_in_published' => array_keys($gaps['missing']), 'published_not_seen' => $gaps['unseen'], 'scan_reliable' => $gaps['reliable']],
+            'cookies_verified' => CCRGPD_Trackers::verified(),
+            'gaps' => ['missing_in_published' => array_keys($gaps['missing'])],
             'forms' => $forms,
             'processors' => array_values(array_map(function ($e) { return $e['name']; }, CCRGPD_Processors::public_list())),
             'policy_updated' => $versions['politique'],
             'documents_updated' => $versions,
-            'scan' => self::scan_summary(),
+            'migration_v6' => CCRGPD_Migration::report() ?: null,
         ];
     }
 }

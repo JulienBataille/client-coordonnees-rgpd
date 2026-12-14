@@ -307,12 +307,4 @@
 .ccrgpd-notice-preview p { margin: 0; }
 .ccrgpd-copy { cursor: copy; }
 .ccrgpd-copy.is-copied { background: #d4edda; }
-#ccrgpd-rescan { display: none; }
-.ccrgpd-scan-log { margin: 6px 0 12px 20px; font-size: 12px; max-height: 220px; overflow: auto; }
-.ccrgpd-scan-progress { margin-left: 10px; color: #50575e; }
-.ccrgpd-scan-services { margin: 10px 0; }
-.ccrgpd-scan h3 { margin: 18px 0 6px; font-size: 14px; }
-.ccrgpd-scan-urls { margin-top: 14px; }
-.ccrgpd-scan-urls summary { cursor: pointer; font-weight: 600; }
-.ccrgpd-scan-urls ul { columns: 2; margin: 8px 0 8px 18px; list-style: disc; }
 .plugin-badge.plugin-auto { background: #2271b1; color: #fff; }

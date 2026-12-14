@@ -7,7 +7,7 @@ class CCRGPD_Constants
     public const OPTION_GROUP = 'coordonnees_client_group';
     public const OPTION_GROUP_RGPD = 'coordonnees_rgpd_group';
 
-    /** Version du schéma des réglages (migrations de CCRGPD_Plugin::maybe_upgrade) */
+    /** Version du schéma des réglages migrés par CCRGPD_Plugin::maybe_upgrade (jusqu'à 5). La 6 : CCRGPD_Migration. */
     public const DB_VERSION = 5;
 
     /**
@@ -298,6 +298,7 @@ class CCRGPD_Constants
             // Politique de confidentialité - Traitements
             'pc_treatments' => 'Traitements de données personnelles',
             'pc_table_data' => 'Données collectées',
+            'pc_form_data_generic' => 'Les informations que vous saisissez dans ce formulaire.',
             'pc_table_purpose' => 'Finalité',
             'pc_table_legal' => 'Base légale',
             'pc_table_retention' => 'Durée de conservation',
@@ -476,6 +477,7 @@ class CCRGPD_Constants
             'pc_data_text3' => 'Data is retained for the duration of service use and then archived for an additional period in accordance with legal prescription and retention requirements.',
             'pc_treatments' => 'Personal Data Processing',
             'pc_table_data' => 'Data collected',
+            'pc_form_data_generic' => 'The information you enter in this form.',
             'pc_table_purpose' => 'Purpose',
             'pc_table_legal' => 'Legal basis',
             'pc_table_retention' => 'Retention period',

@@ -38,13 +38,13 @@ class CCRGPD_Abilities
         if (!function_exists('wp_register_ability')) return;
         wp_register_ability('ccrgpd/status', [
             'label' => 'État de conformité Coordonnées & RGPD',
-            'description' => 'Contrôles de conformité du site (erreurs, avertissements, informations), pages légales, traceurs détectés ou déclarés, résultat du dernier scan (pages, conteneurs GTM, domaines tiers), formulaires et leur base légale, sous-traitants. Option scan : relance le scan avant de répondre.',
+            'description' => 'Contrôles de conformité du site (erreurs, avertissements, informations), pages légales, traceurs détectés ou déclarés, formulaires (base légale, état de validation du texte publié), sous-traitants, rapport du passage en 6.0.',
             'category' => self::CATEGORY,
             'input_schema' => [
                 'type' => 'object',
                 'properties' => [
-                    'refresh' => ['type' => 'boolean', 'description' => 'Relancer les détections (traceurs, intégration des formulaires) au lieu de lire le cache de 12 h.', 'default' => false],
-                    'scan' => ['type' => 'boolean', 'description' => 'Lancer un scan des pages et du conteneur GTM avant de répondre (jusqu\'à 40 s).', 'default' => false],
+                    'refresh' => ['type' => 'boolean', 'description' => 'Sans effet depuis 6.0 (plus de cache de détection), accepté pour compatibilité.', 'default' => false],
+                    'scan' => ['type' => 'boolean', 'description' => 'Sans effet depuis 6.0 (scanner retiré), accepté pour compatibilité.', 'default' => false],
                 ],
                 'additionalProperties' => false,
                 'default' => [],
@@ -62,13 +62,6 @@ class CCRGPD_Abilities
 
     public static function execute($input = [])
     {
-        if (!empty($input['scan']) && filter_var($input['scan'], FILTER_VALIDATE_BOOLEAN)) {
-            CCRGPD_Scanner::run(40, 'mcp');
-        }
-        if (!empty($input['refresh']) && filter_var($input['refresh'], FILTER_VALIDATE_BOOLEAN)) {
-            CCRGPD_Trackers::flush_cache();
-            CCRGPD_Form_Usage::flush_cache();
-        }
         return CCRGPD_Checks::status();
     }
 

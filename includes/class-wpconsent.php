@@ -3,18 +3,15 @@
  * WPConsent, source unique des traceurs publiés.
  *
  * - Lecture de son inventaire (services configurés, ce que la bannière gère et ce que liste [wpconsent_cookie_policy]).
- * - Ajout des services que son scanner ne voit pas (balises déclenchées par le conteneur GTM), par sa propre méthode
+ * - Ajout d'un service sur demande (bouton de l'onglet Cookies & traceurs), par sa propre méthode
  *   auto_configure_services() et avec ses propres définitions de cookies. Ajout seulement : rien n'est jamais retiré.
- *   Automatique si son réglage « Auto-Update Services » est actif, sinon bouton dans l'onglet Cookies & traceurs.
- * - Pages utiles ajoutées à son scan (filtre wpconsent_get_option_manual_scan_pages) : par défaut il ne scanne que l'accueil.
+ *   Depuis la 6.0, le plugin n'écrit plus jamais dans WPConsent sans clic.
  */
 defined('ABSPATH') || exit;
 
 class CCRGPD_WPConsent
 {
     public const ADDED_OPTION = 'ccrgpd_wpconsent_added';
-    public const SYNC_EVENT = 'ccrgpd_wpconsent_sync';
-    public const MAX_SCAN_PAGES = 15;
 
     /** Clé du catalogue => slug de la bibliothèque WPConsent */
     public const SLUGS = [
@@ -33,12 +30,6 @@ class CCRGPD_WPConsent
         'calendly' => 'calendly',
         'matomo' => 'matomo',
     ];
-
-    /**
-     * Traceurs que WPConsent ne peut pas voir quand ils passent par GTM : seuls ceux-là sont ajoutés automatiquement.
-     * Les contenus intégrés (YouTube, cartes...) sont dans le HTML : son propre scan les trouve.
-     */
-    public const GTM_KEYS = ['ga4', 'gads', 'meta', 'clarity', 'linkedin', 'tiktok', 'hotjar', 'msads'];
 
     /** Reconnaissance des services saisis à la main dans WPConsent (libellé libre) */
     private const LABEL_PATTERNS = [
@@ -63,8 +54,6 @@ class CCRGPD_WPConsent
 
     public static function register()
     {
-        add_filter('wpconsent_get_option_manual_scan_pages', [__CLASS__, 'scan_pages']);
-        add_action(self::SYNC_EVENT, [__CLASS__, 'sync_from_last_scan']);
         add_action('admin_post_ccrgpd_wpconsent_add', [__CLASS__, 'handle_add']);
     }
 
@@ -81,12 +70,6 @@ class CCRGPD_WPConsent
     {
         return self::active() && isset(wpconsent()->scanner, wpconsent()->services)
             && method_exists(wpconsent()->scanner, 'auto_configure_services') && method_exists(wpconsent()->services, 'get_services');
-    }
-
-    /** Réglage « Auto-Update Services » de WPConsent */
-    public static function auto_update()
-    {
-        return self::active() && isset(wpconsent()->settings) && (bool) wpconsent()->settings->get_option('scanner_auto_update', 0);
     }
 
     // ==================== INVENTAIRE ====================
@@ -153,7 +136,7 @@ class CCRGPD_WPConsent
      * Ajoute des services à WPConsent avec ses définitions. Jamais de suppression.
      *
      * @param string[] $keys   Clés du catalogue
-     * @param string   $source gtm | manual
+     * @param string   $source manual (gtm : ajouts automatiques des versions 5.x, conservés dans le journal)
      * @return array ['added' => [clé], 'failed' => [clé => raison]]
      */
     public static function add(array $keys, $source = 'manual')
@@ -212,7 +195,6 @@ class CCRGPD_WPConsent
         }
         update_option(self::ADDED_OPTION, $log, false);
         if ($res['added']) {
-            CCRGPD_Trackers::flush_cache();
             CCRGPD_Versions::schedule_check();
         }
         return $res;
@@ -222,53 +204,6 @@ class CCRGPD_WPConsent
     {
         self::inventory(true);
         return self::keys();
-    }
-
-    /**
-     * Après un scan : ajoute ce que le conteneur GTM déclenche et que WPConsent ne liste pas,
-     * si son réglage d'ajout automatique est actif. Hors admin, AJAX et cron (MCP), l'ajout est confié au cron.
-     */
-    public static function sync_from_scan(array $state)
-    {
-        if (!self::active() || !self::auto_update()) {
-            return [];
-        }
-        $missing = self::gtm_missing($state);
-        if (!$missing) {
-            return [];
-        }
-        if (!self::can_write()) {
-            if (!wp_next_scheduled(self::SYNC_EVENT)) {
-                wp_schedule_single_event(time() + 30, self::SYNC_EVENT);
-            }
-            return [];
-        }
-        return self::add($missing, 'gtm');
-    }
-
-    public static function sync_from_last_scan()
-    {
-        $scan = CCRGPD_Scanner::results();
-        if ($scan) {
-            self::sync_from_scan($scan);
-        }
-    }
-
-    /** Clés que le conteneur GTM déclenche et que WPConsent ne liste pas */
-    public static function gtm_missing(array $state)
-    {
-        $present = self::keys();
-        $missing = [];
-        foreach ((array) ($state['services'] ?? []) as $key => $evidence) {
-            if (!in_array($key, self::GTM_KEYS, true) || in_array($key, $present, true)) continue;
-            foreach ((array) $evidence as $e) {
-                if (strpos($e, 'Conteneur GTM-') === 0) {
-                    $missing[] = $key;
-                    break;
-                }
-            }
-        }
-        return $missing;
     }
 
     /** Bouton « Ajouter à WPConsent » de l'onglet Cookies & traceurs */
@@ -294,35 +229,4 @@ class CCRGPD_WPConsent
         return is_array($log) ? $log : [];
     }
 
-    // ==================== PAGES DU SCAN WPCONSENT ====================
-
-    /**
-     * Ajoute à la liste de pages du scan WPConsent : pages qui portent un formulaire, pages légales,
-     * pages où un contenu intégré ou un script tiers est détecté. Sa propre sélection est conservée en tête.
-     */
-    public static function scan_pages($ids)
-    {
-        static $ours = null;
-        $ids = array_values(array_filter(array_map('absint', (array) $ids)));
-        if ($ours === null) {
-            $ours = [];
-            foreach (CCRGPD_Form_Usage::map() as $places) {
-                foreach ($places as $p) {
-                    if (!empty($p['id'])) $ours[] = (int) $p['id'];
-                }
-            }
-            foreach (array_keys(CCRGPD_Tools::PAGES) as $sc) {
-                if ($id = CCRGPD_Tools::find_page($sc)) $ours[] = (int) $id;
-            }
-            foreach (CCRGPD_Trackers::detected() as $d) {
-                foreach ((array) $d['sources'] as $src) {
-                    if (preg_match('/\(#(\d+)\)$/', $src, $m)) $ours[] = (int) $m[1];
-                }
-            }
-            $ours = array_values(array_filter(array_unique($ours), function ($id) {
-                return get_post_status($id) === 'publish' && is_post_type_viewable(get_post_type($id));
-            }));
-        }
-        return array_slice(array_values(array_unique(array_merge($ids, $ours))), 0, max(self::MAX_SCAN_PAGES, count($ids)));
-    }
 }

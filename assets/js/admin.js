@@ -23,7 +23,6 @@ jQuery(document).ready(function($) {
         $('input[name="_wp_http_referer"]').each(function() {
             $(this).val(String($(this).val()).split('#')[0] + target);
         });
-        $('#ccrgpd-rescan input[name="ccrgpd_tab"]').val(target.substring(1));
 
         try { sessionStorage.setItem('ccrgpd_tab', target); } catch (e) {}
         if (window.history && history.replaceState) {
@@ -384,54 +383,4 @@ jQuery(document).ready(function($) {
         }, 500);
     });
 
-});
-
-// ==================== SCANNER ====================
-jQuery(function($) {
-    var $btn = $('#ccrgpd-scan-start');
-    if (!$btn.length) return;
-
-    function post(action, data) {
-        return $.post(ccrgpd.ajax_url, $.extend({ action: action, nonce: ccrgpd.nonce }, data || {}));
-    }
-
-    $btn.on('click', function() {
-        var $progress = $('.ccrgpd-scan-progress');
-        var $log = $('.ccrgpd-scan-log').empty();
-        $btn.prop('disabled', true);
-        $progress.text('Préparation...');
-
-        post('ccrgpd_scan_start').done(function(r) {
-            if (!r.success) { $progress.text('Erreur : ' + r.data); $btn.prop('disabled', false); return; }
-            var urls = r.data.urls, i = 0;
-
-            function next() {
-                if (i >= urls.length) {
-                    $progress.text('Lecture des conteneurs GTM et enregistrement...');
-                    post('ccrgpd_scan_finish').done(function(f) {
-                        if (!f.success) { $progress.text('Erreur : ' + f.data); $btn.prop('disabled', false); return; }
-                        $progress.text('Scan terminé : rechargement...');
-                        window.location.hash = '#tab-cookies';
-                        window.location.reload();
-                    }).fail(function() { $progress.text('Échec de l\'enregistrement.'); $btn.prop('disabled', false); });
-                    return;
-                }
-                $progress.text('Page ' + (i + 1) + ' / ' + urls.length + '...');
-                post('ccrgpd_scan_page', { index: i }).done(function(p) {
-                    var $li = $('<li>').text(urls[i].replace(/^https?:\/\/[^\/]+/, '') || '/');
-                    if (!p.success) {
-                        $li.append(' : ').append($('<span class="status-replace">').text(p.data));
-                    } else if (p.data.error) {
-                        $li.append(' : ').append($('<span class="status-replace">').text(p.data.error));
-                    } else {
-                        $li.append(' : ').append($('<span>').text(p.data.found.length ? p.data.found.join(', ') : 'rien de repéré'));
-                    }
-                    $log.append($li);
-                }).fail(function() {
-                    $log.append($('<li class="status-replace">').text((urls[i] || '') + ' : délai dépassé'));
-                }).always(function() { i++; next(); });
-            }
-            next();
-        }).fail(function() { $progress.text('Échec du lancement.'); $btn.prop('disabled', false); });
-    });
 });

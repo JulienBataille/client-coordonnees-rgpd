@@ -68,8 +68,7 @@ class CCRGPD_Settings
         'ccrgpd_matomo_mode' => 'matomo_mode',
         'ccrgpd_matomo_url' => 'url',
         'ccrgpd_consent_mode' => 'consent_mode',
-        'ccrgpd_trackers_verified' => 'bool',
-        'ccrgpd_scan_urls' => 'textarea',
+        'ccrgpd_trackers_verified' => 'verified',
         // Accessibilité
         'ccrgpd_a11y_status' => 'a11y_status',
         'ccrgpd_a11y_rate' => 'percent',
@@ -130,6 +129,9 @@ class CCRGPD_Settings
             case 'url':
                 $value = trim((string) $value);
                 return $value === '' ? '' : esc_url_raw($value);
+            case 'verified':
+                // '1' : vérifié dans le navigateur ; 'migration' : situation 5.x conservée au passage en 6.0, pas encore relue
+                return in_array((string) $value, ['1', 'migration'], true) ? (string) $value : '';
             case 'bool':
                 return (!empty($value) && $value !== '0') ? '1' : '';
             case 'int':

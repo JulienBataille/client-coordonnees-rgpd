@@ -81,6 +81,7 @@ class CCRGPD_Admin
                 } elseif (isset($current['forms'][$id]['processors'])) {
                     $sanitized['forms'][$id]['processors'] = $current['forms'][$id]['processors'];
                 }
+                $sanitized['forms'][$id] = array_merge($sanitized['forms'][$id], self::sanitize_validation($id, $config, $current['forms'][$id] ?? []));
             }
         }
 
@@ -110,6 +111,47 @@ class CCRGPD_Admin
         }
 
         return $sanitized;
+    }
+
+    /**
+     * Validation d'un formulaire : fige le texte « Données collectées » proposé et l'empreinte des champs.
+     * Rien n'est validé implicitement : seul le choix « Valider maintenant » (ou un texte saisi à la main) valide.
+     *
+     * @param array $config  Saisie : validation = none | keep | now (écran), ou enregistrement complet (migration, MCP)
+     * @param array $prev    Réglage enregistré
+     * @return array ['validation' => [...], 'data_auto' => html] ou []
+     */
+    private static function sanitize_validation($id, $config, $prev)
+    {
+        $action = $config['validation'] ?? 'keep';
+        if (is_array($action)) {
+            // Enregistrement complet (migration 6.0, import, MCP)
+            $by = sanitize_text_field((string) ($action['by'] ?? ''));
+            $at = (int) ($action['at'] ?? 0);
+            if ($by === '' || $at <= 0) return [];
+            return [
+                'validation' => ['by' => $by, 'at' => $at, 'fields' => preg_replace('/[^a-f0-9]/', '', (string) ($action['fields'] ?? ''))],
+                'data_auto' => wp_kses_post((string) ($config['data_auto'] ?? '')),
+            ];
+        }
+        if ($action === 'none') {
+            return [];
+        }
+        $form = CCRGPD_Shortcodes::get_all_forms()[$id] ?? null;
+        $override = trim((string) ($config['data_override'] ?? ''));
+        $has_prev = is_array($prev['validation'] ?? null) && !empty($prev['validation']['at']);
+        // « Valider maintenant », ou texte saisi à la main sur un formulaire jamais validé
+        if ($form && ($action === 'now' || (!$has_prev && $override !== ''))) {
+            $user = wp_get_current_user();
+            return [
+                'validation' => ['by' => $user && $user->exists() ? $user->user_login : 'mcp', 'at' => time(), 'fields' => CCRGPD_Shortcodes::form_fingerprint($form)],
+                'data_auto' => wp_kses_post(CCRGPD_Shortcodes::proposed_data_html($form)),
+            ];
+        }
+        if ($has_prev) {
+            return ['validation' => $prev['validation'], 'data_auto' => (string) ($prev['data_auto'] ?? '')];
+        }
+        return [];
     }
 
     private static function sanitize_retention_key($key, $allow_forminator)
@@ -239,12 +281,6 @@ class CCRGPD_Admin
             <div id="tab-outils" class="tab-content"><?php self::render_tools_tab(); ?></div>
             <div id="tab-shortcodes" class="tab-content"><?php self::render_shortcodes_tab(); ?></div>
 
-            <!-- Formulaire de relance des détections, appelé par les boutons form="ccrgpd-rescan" -->
-            <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" id="ccrgpd-rescan">
-                <input type="hidden" name="action" value="ccrgpd_rescan">
-                <input type="hidden" name="ccrgpd_tab" value="tab-conformite">
-                <?php wp_nonce_field('ccrgpd_rescan'); ?>
-            </form>
             <!-- Contrôle DNS de l'hébergement, appelé par le bouton form="ccrgpd-host-check" -->
             <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" id="ccrgpd-host-check">
                 <input type="hidden" name="action" value="ccrgpd_host_check">
@@ -323,9 +359,8 @@ class CCRGPD_Admin
                 <?php foreach ($labels as $lvl => $l) : ?>
                     <span class="ccrgpd-count ccrgpd-count--<?php echo esc_attr($lvl); ?>"><strong><?php echo (int) $counts[$lvl]; ?></strong> <?php echo esc_html($l); ?></span>
                 <?php endforeach; ?>
-                <button type="submit" form="ccrgpd-rescan" class="button button-secondary">🔄 Relancer les détections</button>
             </p>
-            <p class="description">Détections (traceurs, intégration des formulaires) en cache 12 h, relancées à chaque modification de contenu. Le même état est lisible par MCP (ability <code>ccrgpd/status</code>) et en REST (<code>/wp-json/ccrgpd/v1/status</code>).</p>
+            <p class="description">Ce qui est publié vient uniquement des réglages validés ; les détections (extensions actives, DNS) ne font que proposer et alerter. Le même état est lisible par MCP (ability <code>ccrgpd/status</code>) et en REST (<code>/wp-json/ccrgpd/v1/status</code>).</p>
             <?php if (!$checks) : ?>
                 <div class="ccrgpd-alert ccrgpd-alert--success">Aucun point à signaler.</div>
             <?php endif; ?>
@@ -602,15 +637,14 @@ class CCRGPD_Admin
         $gaps = CCRGPD_Trackers::gaps();
         $label = function ($k) { return CCRGPD_Trackers::CATALOG[$k]['label'] ?? $k; };
         $texts = [
-            'cmp' => ['success', 'WPConsent est actif : la politique publie son inventaire (liste des cookies, bouton de retrait du consentement). La détection et le scan ne servent qu\'à repérer les écarts.'],
-            'none' => ['info', 'Aucun traceur détecté ni déclaré : la politique indique que le site n\'en dépose aucun. À confirmer dans le navigateur.'],
-            'exempt_only' => ['info', 'Seule mesure d\'audience : Matomo exempté. La politique le décrit avec le moyen de s\'y opposer.'],
+            'cmp' => ['success', 'WPConsent est actif : la politique publie son inventaire (liste des cookies, bouton de retrait du consentement). La détection ne sert qu\'à repérer les écarts.'],
+            'none' => ['info', 'Situation vérifiée, aucun traceur : la politique indique que le site n\'en dépose aucun.'],
+            'exempt_only' => ['info', 'Situation vérifiée, seule mesure d\'audience : Matomo exempté. La politique le décrit avec le moyen de s\'y opposer.'],
             'unmanaged' => ['error', 'Des traceurs sont déclarés sans gestionnaire de consentement : la politique les liste, mais le site n\'est pas conforme tant qu\'ils sont chargés sans consentement. Règle MATRYS : un traceur, c\'est WPConsent.'],
-            'undeclared' => ['error', 'Des traceurs sont détectés, sans gestionnaire de consentement ni déclaration : la politique ne les liste pas (elle n\'affirme pas non plus qu\'il n\'y en a aucun). Installez WPConsent, ou déclarez-les ci-dessous en attendant.'],
+            'undeclared' => ['warning', 'Situation non vérifiée : la politique reste générique (ni liste, ni « aucun traceur »). Vérifiez dans le navigateur puis renseignez « Vérification » ci-dessous, ou installez WPConsent.'],
         ];
         ?>
         <?php self::tab_checks('cookies'); ?>
-        <?php self::render_scan_box(); ?>
         <div class="ccrgpd-box">
             <h2>Situation</h2>
             <?php echo self::alert($texts[$situation][0], esc_html($texts[$situation][1])); ?>
@@ -620,15 +654,7 @@ class CCRGPD_Admin
                 $log = CCRGPD_WPConsent::added_log();
                 ?>
                 <h3>Liste publiée : inventaire WPConsent</h3>
-                <p class="description">
-                    Ajout automatique des balises GTM manquantes :
-                    <?php if (CCRGPD_WPConsent::auto_update()) : ?>
-                        <strong>actif</strong> (réglage « Auto-Update Services » de WPConsent). Après chaque scan, ce que le conteneur GTM déclenche et que WPConsent ne liste pas lui est ajouté, avec ses cookies.
-                    <?php else : ?>
-                        <strong>inactif</strong> (réglage « Auto-Update Services » de WPConsent désactivé) : les ajouts se font avec les boutons ci-dessous.
-                    <?php endif; ?>
-                    Rien n'est jamais retiré de WPConsent par ce plugin.
-                </p>
+                <p class="description">Le plugin n'écrit dans WPConsent que sur clic (bouton « Ajouter à WPConsent ») et n'y retire jamais rien. Les balises chargées par un conteneur GTM ne sont pas visibles par le plugin : vérifiez-les dans le navigateur (audit).</p>
                 <?php if ($inventory) : ?>
                     <table class="widefat striped ccrgpd-detected">
                         <thead><tr><th>Service</th><th>Catégorie</th><th>Contrôle</th></tr></thead>
@@ -638,11 +664,9 @@ class CCRGPD_Admin
                             if ($k === '') {
                                 $state = 'hors catalogue du plugin';
                             } elseif (isset($detected[$k])) {
-                                $state = 'vu : ' . implode(' ; ', array_slice($detected[$k]['sources'], 0, 2));
-                            } elseif (in_array($k, $gaps['unseen'], true)) {
-                                $state = 'pas vu au dernier scan complet (ne pas retirer sur cette seule base)';
+                                $state = 'confirmé : ' . implode(' ; ', array_slice($detected[$k]['sources'], 0, 2));
                             } else {
-                                $state = $gaps['reliable'] ? 'non vérifiable' : 'pas vu (scan incomplet ou ancien : pas de conclusion)';
+                                $state = 'déclaré dans WPConsent';
                             }
                             ?>
                             <tr>
@@ -684,17 +708,17 @@ class CCRGPD_Admin
             <h3>Détection (contrôle)</h3>
             <?php if ($detected) : ?>
                 <table class="widefat striped ccrgpd-detected">
-                    <thead><tr><th>Service détecté</th><th>Où</th></tr></thead>
+                    <thead><tr><th>Service détecté</th><th>Par</th></tr></thead>
                     <tbody>
                     <?php foreach ($detected as $key => $d) : ?>
-                        <tr><td><strong><?php echo esc_html($label($key)); ?></strong></td><td><?php echo esc_html(implode(' ; ', array_slice($d['sources'], 0, 6))) . (count($d['sources']) > 6 ? ' (+' . (count($d['sources']) - 6) . ')' : ''); ?></td></tr>
+                        <tr><td><strong><?php echo esc_html($label($key)); ?></strong></td><td><?php echo esc_html(implode(' ; ', $d['sources'])); ?></td></tr>
                     <?php endforeach; ?>
                     </tbody>
                 </table>
             <?php else : ?>
-                <p class="description">Rien détecté dans les extensions, les contenus publiés, les mises en page Astra, les widgets, le code injecté en en-tête et le dernier scan.</p>
+                <p class="description">Aucune extension de mesure ou de publicité connue (GTM4WP, PixelYourSite, Site Kit, MonsterInsights, Matomo...).</p>
             <?php endif; ?>
-            <p><button type="submit" form="ccrgpd-rescan" class="button button-secondary">🔄 Relancer la détection</button></p>
+            <p class="description">La détection ne lit que les extensions actives et leurs réglages : elle ne voit pas un script collé dans le thème, une vidéo intégrée ni les balises d'un conteneur GTM. Ce contrôle se fait dans le navigateur (audit du site).</p>
         </div>
 
         <div class="ccrgpd-box">
@@ -729,7 +753,14 @@ class CCRGPD_Admin
                 self::row('<label for="ccrgpd_consent_mode">Consent Mode Google</label>',
                     self::select('ccrgpd_consent_mode', ['basic' => 'Basique : rien n\'est envoyé à Google avant consentement', 'advanced' => 'Avancé : signaux sans cookie envoyés même en cas de refus'], CCRGPD_Settings::get('ccrgpd_consent_mode'), 'style="max-width:100%"'),
                     'Doit correspondre au réglage réel du conteneur GTM et de WPConsent : la politique décrit le mode choisi.');
-                self::row('Vérification', self::checkbox('ccrgpd_trackers_verified', 'J\'ai vérifié dans le navigateur (cookies, stockage local, appels vers d\'autres domaines) que la situation ci-dessus est exacte', (bool) get_option('ccrgpd_trackers_verified')));
+                $verified = CCRGPD_Trackers::verified();
+                $verified_choices = ['' => 'Non vérifiée : la politique reste générique'];
+                if ($verified === 'migration') {
+                    $verified_choices['migration'] = 'Validée automatiquement au passage en 6.0 (situation publiée conservée, à relire)';
+                }
+                $verified_choices['1'] = 'Vérifiée dans le navigateur (cookies, stockage local, appels vers d\'autres domaines)';
+                self::row('<label for="ccrgpd_trackers_verified">Vérification</label>', self::select('ccrgpd_trackers_verified', $verified_choices, $verified, 'style="max-width:100%"'),
+                    'Sans WPConsent, la politique n\'écrit « aucun traceur » que si la situation est vérifiée.');
                 ?>
             </table>
         </div>
@@ -762,93 +793,6 @@ class CCRGPD_Admin
             }
         }
         return array_slice($out, 0, 6);
-    }
-
-    private static function render_scan_box()
-    {
-        $scan = CCRGPD_Scanner::results();
-        $urls = CCRGPD_Scanner::urls();
-        $label = function ($k) {
-            return CCRGPD_Trackers::CATALOG[$k]['label'] ?? (CCRGPD_Scanner::NOTABLE[$k] ?? $k);
-        };
-        ?>
-        <div class="ccrgpd-box ccrgpd-scan">
-            <h2>🔎 Scanner du site</h2>
-            <p class="description">Le site charge ses propres pages comme un visiteur anonyme et analyse ce qu'elles chargent ; chaque conteneur Google Tag Manager trouvé est lu balise par balise. Tout reste sur le serveur : aucune page n'est envoyée à un service tiers. Scan automatique chaque semaine. Limite : le JavaScript n'est pas exécuté, un cookie posé par un script ne se voit que dans un vrai navigateur.</p>
-            <p>
-                <button type="button" class="button button-primary" id="ccrgpd-scan-start" data-count="<?php echo (int) count($urls); ?>">🔎 Scanner le site (<?php echo (int) count($urls); ?> pages)</button>
-                <span class="ccrgpd-scan-progress" aria-live="polite"></span>
-            </p>
-            <ol class="ccrgpd-scan-log"></ol>
-
-            <?php if (!$scan) : ?>
-                <?php echo self::alert('warning', 'Aucun scan enregistré.'); ?>
-            <?php else :
-                $failed = array_filter($scan['pages'], function ($p) { return $p['error'] !== ''; });
-                $sources = ['manual' => 'manuel', 'cron' => 'hebdomadaire', 'mcp' => 'MCP'];
-                ?>
-                <p><strong>Dernier scan :</strong> <?php echo esc_html(wp_date('d/m/Y à H:i', (int) $scan['date'])); ?> (<?php echo esc_html($sources[$scan['source']] ?? $scan['source']); ?>), <?php echo (int) (count($scan['pages']) - count($failed)); ?>/<?php echo (int) count($scan['pages']); ?> pages chargées<?php echo $scan['complete'] ? '' : ', interrompu (temps écoulé)'; ?>.</p>
-                <?php if ($failed) : ?>
-                    <?php echo self::alert('warning', 'Pages non chargées : ' . esc_html(implode(' ; ', array_map(function ($p) { return CCRGPD_Scanner::path_label($p['url']) . ' (' . $p['error'] . ')'; }, $failed)))); ?>
-                <?php endif; ?>
-
-                <?php if ($scan['services']) : ?>
-                    <table class="widefat striped ccrgpd-scan-services">
-                        <thead><tr><th>Trouvé</th><th>Preuves</th></tr></thead>
-                        <tbody>
-                        <?php foreach ($scan['services'] as $key => $evidence) : ?>
-                            <tr>
-                                <td><strong><?php echo esc_html($label($key)); ?></strong><?php echo isset(CCRGPD_Scanner::NOTABLE[$key]) ? '' : ' <span class="plugin-badge plugin-issue">traceur</span>'; ?></td>
-                                <td><?php echo esc_html(implode(' ; ', self::group_evidence($evidence))); ?></td>
-                            </tr>
-                        <?php endforeach; ?>
-                        </tbody>
-                    </table>
-                <?php else : ?>
-                    <?php echo self::alert('success', 'Aucun service connu ni domaine tiers repéré dans les pages scannées.'); ?>
-                <?php endif; ?>
-
-                <?php foreach ((array) $scan['gtm'] as $id => $g) : ?>
-                    <h3>Conteneur <?php echo esc_html($id); ?><?php echo !empty($g['version']) ? ' <small>(version publiée ' . esc_html($g['version']) . ')</small>' : ''; ?></h3>
-                    <?php if (empty($g['ok'])) : ?>
-                        <?php echo self::alert('info', 'Non lu : ' . esc_html($g['error'])); ?>
-                    <?php else : ?>
-                        <p>
-                            <?php
-                            $types = [];
-                            foreach ($g['types'] as $type => $n) {
-                                if (in_array($type, ['__evl', '__lcl', '__cl', '__fsl', '__hl', '__sdl', '__tl', '__ytl', '__jel'], true)) continue; // écouteurs de déclencheurs, pas des balises
-                                $types[] = (strpos($type, '__cvt_') === 0 ? 'modèle de la galerie (' . substr($type, 6) . ')' : (CCRGPD_Scanner::GTM_TAG_LABELS[$type] ?? $type)) . ($n > 1 ? ' x' . $n : '');
-                            }
-                            echo '<strong>Balises :</strong> ' . esc_html(implode(', ', $types) ?: 'aucune');
-                            if (!empty($g['ids'])) echo '<br><strong>Identifiants :</strong> ' . esc_html(implode(', ', $g['ids']));
-                            echo '<br><strong>Consentement :</strong> ' . esc_html(!empty($g['consent_template']) ? 'modèle de consentement présent' . (!empty($g['consent_default_denied']) ? ', refus par défaut' : '') : 'aucun modèle de consentement dans le conteneur');
-                            ?>
-                        </p>
-                    <?php endif; ?>
-                <?php endforeach; ?>
-
-                <?php if ($unknown = CCRGPD_Scanner::unknown_hosts($scan)) : ?>
-                    <p><strong>Domaines tiers non identifiés :</strong> <?php echo esc_html(implode(', ', $unknown)); ?></p>
-                <?php endif; ?>
-                <?php if (!empty($scan['cookies'])) : ?>
-                    <p><strong>Cookies posés par le serveur :</strong> <?php echo esc_html(implode(', ', array_map(function ($c, $where) { return $c . ' (' . $where . ')'; }, array_keys($scan['cookies']), $scan['cookies']))); ?></p>
-                <?php endif; ?>
-                <?php if (!empty($scan['wpconsent'])) : ?>
-                    <p><strong>Dernier scan WPConsent</strong> (<?php echo esc_html($scan['wpconsent']['date']); ?>) : <?php echo esc_html(implode(', ', array_merge(array_values($scan['wpconsent']['keys']), $scan['wpconsent']['others'])) ?: 'aucun service'); ?></p>
-                <?php endif; ?>
-            <?php endif; ?>
-
-            <details class="ccrgpd-scan-urls">
-                <summary>Pages scannées et pages à ajouter</summary>
-                <p class="description">Sélection automatique : accueil, pages qui portent un formulaire, pages légales, contenus récents (<?php echo (int) CCRGPD_Scanner::MAX_URLS; ?> pages au plus).</p>
-                <ul><?php foreach ($urls as $u) echo '<li><code>' . esc_html(CCRGPD_Scanner::path_label($u)) . '</code></li>'; ?></ul>
-                <?php echo self::textarea('ccrgpd_scan_urls', ['rows' => 3, 'placeholder' => "/reservation/
-/boutique/"]); ?>
-                <p class="description">Une adresse par ligne (chemin ou URL du site), prise en compte au prochain scan après enregistrement.</p>
-            </details>
-        </div>
-        <?php
     }
 
     // ==================== ONGLET ACCESSIBILITÉ ====================
@@ -916,12 +860,12 @@ class CCRGPD_Admin
                         <?php if (isset($auto_proc[$key])) : ?>
                             <label title="<?php echo esc_attr($p['role']); ?>"><input type="checkbox" checked disabled> <?php echo esc_html($p['name']); ?> <small>(<?php echo esc_html($p['role']); ?>)</small> <span class="plugin-badge plugin-auto" title="Listé d'office : découle des traceurs publiés">auto : <?php echo esc_html(implode(', ', $auto_proc[$key])); ?></span></label>
                         <?php else : ?>
-                        <label title="<?php echo esc_attr($p['role']); ?>"><input type="checkbox" name="rgpd_settings[processors][enabled][]" value="<?php echo esc_attr($key); ?>" <?php checked(in_array($key, $enabled_proc, true)); ?>> <?php echo esc_html($p['name']); ?> <small>(<?php echo esc_html($p['role']); ?>)</small><?php if (isset($detected_proc[$key])) : ?> <span class="plugin-badge plugin-detected" title="<?php echo esc_attr($detected_proc[$key]); ?>">détecté</span><?php endif; ?></label>
+                        <label title="<?php echo esc_attr($p['role']); ?>"><input type="checkbox" name="rgpd_settings[processors][enabled][]" value="<?php echo esc_attr($key); ?>" <?php checked($proc['configured'] ? in_array($key, $enabled_proc, true) : isset($detected_proc[$key])); ?>> <?php echo esc_html($p['name']); ?> <small>(<?php echo esc_html($p['role']); ?>)</small><?php if (isset($detected_proc[$key])) : ?> <span class="plugin-badge plugin-detected" title="<?php echo esc_attr($detected_proc[$key]); ?>">détecté</span><?php endif; ?></label>
                         <?php endif; ?>
                     <?php endforeach; ?>
                 </div>
                 <?php if (!$proc['configured']) : ?>
-                    <p class="description">Jamais enregistré : les sous-traitants détectés sont cochés par défaut.</p>
+                    <p class="description">Jamais enregistré : les sous-traitants détectés sont cochés à titre de proposition, mais rien n'est publié (hors hébergeur et éditeurs des traceurs) tant que cette liste n'est pas enregistrée.</p>
                 <?php endif; ?>
                 <h3>Autres sous-traitants</h3>
                 <table class="widefat ccrgpd-repeater" data-repeater="custom-processor">
@@ -988,10 +932,15 @@ class CCRGPD_Admin
         $plugin_badge = isset($form['plugin']) ? '<span class="plugin-badge plugin-' . esc_attr(strtolower($form['plugin'])) . '">' . esc_html($form['plugin']) . '</span>' : '';
         $suggestions = CCRGPD_Form_Analyzer::getSuggestions($form['name']);
         $retention = CCRGPD_Retention::resolve($form, $config);
-        $usage = CCRGPD_Form_Usage::where($id);
+        $validation = CCRGPD_Shortcodes::form_validation($form, $config);
         $basis = $config['legal_basis'] ?? $suggestions['legal_basis'];
         $n = 'rgpd_settings[forms][' . $id . ']';
         $alerts = $retention['alerts'];
+        if ($validation['state'] === 'none') {
+            $alerts[] = ['level' => 'warning', 'message' => 'Données collectées non validées : la politique publie la phrase générique « ' . CCRGPD_Shortcodes::t('pc_form_data_generic') . ' ». Relisez le texte proposé puis choisissez « Valider maintenant ».'];
+        } elseif ($validation['state'] === 'stale') {
+            $alerts[] = ['level' => 'warning', 'message' => 'Les champs du formulaire ont changé depuis la validation : le texte publié est celui validé et peut ne plus correspondre. Relisez puis validez à nouveau.'];
+        }
         if ($basis === 'consent' && empty($form['has_consent'])) {
             $alerts[] = ['level' => 'warning', 'message' => 'Base légale « consentement » sans case de consentement dans le formulaire : ajoutez-en une ou choisissez une autre base.'];
         }
@@ -1008,7 +957,7 @@ class CCRGPD_Admin
                     <?php if (!empty($form['turnstile'])) : ?><span class="plugin-badge plugin-turnstile" title="Paragraphe Cloudflare Turnstile ajouté à la politique">Turnstile</span><?php endif; ?>
                     <?php if (!empty($form['has_consent'])) : ?><span class="plugin-badge plugin-consent">case de consentement</span><?php endif; ?>
                     <?php if ($has_issue) : ?><span class="plugin-badge plugin-issue">à corriger</span><?php endif; ?>
-                    <span class="meta"><?php echo count($form['fields']); ?> champs · <?php echo $usage ? 'intégré sur ' . esc_html(implode(', ', array_unique(array_map(function ($w) { return $w['title']; }, $usage)))) : '<em>intégré nulle part</em>'; ?></span>
+                    <span class="meta"><?php echo count($form['fields']); ?> champs</span>
                 </div>
                 <span class="dashicons dashicons-arrow-down-alt2"></span>
             </div>
@@ -1043,7 +992,25 @@ class CCRGPD_Admin
                         <th>Données collectées</th>
                         <td>
                             <textarea name="<?php echo esc_attr($n); ?>[data_override]" rows="3" placeholder="<?php echo esc_attr($auto); ?>"><?php echo esc_textarea($config['data_override'] ?? ''); ?></textarea>
-                            <p class="description">Vide : texte détecté automatiquement (affiché en grisé). À remplir quand la détection se trompe ou oublie un champ.</p>
+                            <p class="description">Vide : texte proposé par l'analyse des champs (affiché en grisé), publié seulement une fois validé. Un texte saisi ici est publié tel quel et vaut validation.</p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th>Validation</th>
+                        <td>
+                            <?php
+                            $vchoices = ['none' => 'Non validé (phrase générique publiée)'];
+                            if ($validation['at']) {
+                                $vchoices['keep'] = $validation['by'] === 'migration'
+                                    ? 'Validé automatiquement au passage en 6.0 (' . wp_date('d/m/Y', $validation['at']) . ')'
+                                    : 'Validé le ' . wp_date('d/m/Y', $validation['at']) . ' par ' . $validation['by'];
+                            }
+                            $vchoices['now'] = 'Valider maintenant le texte proposé';
+                            $vcurrent = $validation['at'] ? 'keep' : 'none';
+                            echo self::select($n . '[validation]', $vchoices, $vcurrent);
+                            ?>
+                            <p class="description">Texte publié actuellement :</p>
+                            <div class="ccrgpd-preview" style="background:#f6f7f7;padding:6px 10px;border-left:3px solid #c3c4c7"><?php echo wp_kses_post(CCRGPD_Shortcodes::form_data_html($form, $config)); ?></div>
                         </td>
                     </tr>
                     <tr>
@@ -1342,7 +1309,7 @@ class CCRGPD_Admin
 
         <div class="ccrgpd-box">
             <h2>Versions des pages légales</h2>
-            <p class="description">Le texte publié est comparé chaque jour, après chaque modification de réglage, chaque scan et chaque changement dans WPConsent. Quand il change vraiment, la version est archivée et la date « Dernière mise à jour » avance ; sinon la date ne bouge pas. Les <?php echo (int) CCRGPD_Versions::KEEP; ?> dernières versions de chaque page sont conservées (preuve de ce qui était en ligne à une date donnée).</p>
+            <p class="description">Le texte publié est comparé chaque jour, après chaque modification de réglage et chaque changement dans WPConsent. Quand il change vraiment, la version est archivée et la date « Dernière mise à jour » avance ; sinon la date ne bouge pas. Les <?php echo (int) CCRGPD_Versions::KEEP; ?> dernières versions de chaque page sont conservées (preuve de ce qui était en ligne à une date donnée).</p>
             <table class="widefat striped">
                 <thead><tr><th>Document</th><th>Dernière mise à jour</th><th>Versions archivées</th></tr></thead>
                 <tbody>

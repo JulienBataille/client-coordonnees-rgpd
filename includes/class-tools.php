@@ -24,7 +24,6 @@ class CCRGPD_Tools
         add_action('admin_post_ccrgpd_create_pages', [__CLASS__, 'handle_create_pages']);
         add_action('admin_post_ccrgpd_export', [__CLASS__, 'handle_export']);
         add_action('admin_post_ccrgpd_import', [__CLASS__, 'handle_import']);
-        add_action('admin_post_ccrgpd_rescan', [__CLASS__, 'handle_rescan']);
     }
 
     // ==================== PAGES ====================
@@ -190,7 +189,6 @@ class CCRGPD_Tools
             update_option($opt, $value);
             $count++;
         }
-        CCRGPD_Trackers::flush_cache();
         return $count;
     }
 
@@ -219,16 +217,6 @@ class CCRGPD_Tools
         $msg = is_wp_error($res) ? ['Erreur : ' . $res->get_error_message()] : [sprintf('%d réglage(s) importé(s) (%s).', $res, $mode === 'template' ? 'gabarit, sans les coordonnées ni les formulaires' : 'import complet')];
         set_transient('ccrgpd_notice_' . get_current_user_id(), $msg, 60);
         self::back('tab-outils');
-    }
-
-    public static function handle_rescan()
-    {
-        self::guard('ccrgpd_rescan');
-        CCRGPD_Trackers::flush_cache();
-        CCRGPD_Form_Usage::flush_cache();
-        set_transient('ccrgpd_notice_' . get_current_user_id(), ['Détections relancées (traceurs, intégration des formulaires).'], 60);
-        $tab = sanitize_key($_POST['ccrgpd_tab'] ?? 'tab-conformite');
-        self::back($tab);
     }
 
     private static function guard($action)

@@ -140,7 +140,8 @@ class CCRGPD_Processors
     public static function enabled_keys()
     {
         $s = self::settings();
-        $keys = $s['configured'] ? (array) $s['enabled'] : array_keys(self::detected());
+        // Seule la liste enregistrée est publiée : la détection ne fait que proposer (cases précochées, alerte)
+        $keys = $s['configured'] ? (array) $s['enabled'] : [];
         $keys = array_merge($keys, array_keys(self::from_trackers()));
         foreach (array_keys((array) $s['custom']) as $i) {
             $keys[] = 'custom_' . $i;
