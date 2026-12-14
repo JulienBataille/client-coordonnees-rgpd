@@ -106,6 +106,27 @@ $policy = ccrgpd_policy();
 ccrgpd_assert('texte saisi : publié tel quel', strpos($policy, 'Nom, e-mail, téléphone') !== false);
 ccrgpd_assert('texte saisi : état « valid »', CCRGPD_Shortcodes::form_validation($form, $config)['state'] === 'valid');
 
+// ---------- Analyse des champs : CV et commune (texte proposé seulement) ----------
+$cid = ccrgpd_test_form('Candidature spontanée', [
+    ['type' => 'name', 'field_label' => 'Nom'],
+    ['type' => 'text', 'field_label' => 'Commune'],
+    ['type' => 'upload', 'field_label' => 'CV'],
+]);
+ccrgpd_refresh();
+$cform = CCRGPD_Shortcodes::get_all_forms()['forminator_' . $cid];
+$cproposed = wp_strip_all_tags(CCRGPD_Shortcodes::proposed_data_html($cform));
+ccrgpd_assert('« CV » en données professionnelles', (bool) preg_match('/Données professionnelles : [^\n]*cv/iu', $cproposed), $cproposed);
+ccrgpd_assert('« Commune » dans l\'identité et les coordonnées', (bool) preg_match('/Identité et coordonnées : [^\n]*(commune|adresse)/iu', $cproposed) && stripos($cproposed, 'Informations sur votre demande') === false, $cproposed);
+ccrgpd_assert('formulaire déjà validé : texte figé malgré la nouvelle analyse', strpos(ccrgpd_policy(), 'Nom, e-mail, téléphone') !== false);
+
+// ---------- Médiation : délai d'un an ----------
+update_option('client_b2c', '1');
+update_option('client_mediateur_name', 'CM2C');
+$ml = html_entity_decode(do_shortcode('[mentions_legales titre="0"]'), ENT_QUOTES, 'UTF-8');
+ccrgpd_assert('médiation : délai d\'un an publié', strpos($ml, 'délai d\'un an') !== false && strpos($ml, 'L.612-2') !== false);
+delete_option('client_b2c');
+ccrgpd_assert('sans clientèle de particuliers : pas de médiation', strpos(html_entity_decode(do_shortcode('[mentions_legales titre="0"]'), ENT_QUOTES, 'UTF-8'), 'délai d\'un an') === false);
+
 // ---------- Situation des cookies ----------
 delete_option('ccrgpd_trackers_verified');
 ccrgpd_refresh();

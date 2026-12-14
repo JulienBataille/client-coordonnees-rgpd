@@ -260,6 +260,7 @@ class CCRGPD_Constants
             'ml_mediation' => 'Médiation de la consommation',
             'ml_mediation_text' => 'Conformément aux articles L.612-1 et suivants du Code de la consommation, en cas de litige que nous n\'aurions pas pu régler à la suite d\'une réclamation écrite adressée à nos services, vous pouvez recourir gratuitement au médiateur de la consommation dont nous relevons :',
             'ml_mediation_text_delai' => 'Conformément aux articles L.612-1 et suivants du Code de la consommation, si notre réponse à votre réclamation écrite ne vous satisfait pas, ou en l\'absence de réponse dans un délai de 60 jours, vous pouvez recourir gratuitement au médiateur de la consommation dont nous relevons :',
+            'ml_mediation_un_an' => 'Le médiateur doit être saisi dans un délai d\'un an à compter de votre réclamation écrite auprès de nos services (article L.612-2 du Code de la consommation).',
             'ml_mediation_sante' => 'Sont exclus les litiges nés d\'une prestation qui a fait l\'objet d\'une prescription médicale par un médecin.',
 
             // Mentions légales - Propriété intellectuelle
@@ -454,6 +455,7 @@ class CCRGPD_Constants
             'ml_mediation' => 'Consumer mediation',
             'ml_mediation_text' => 'In accordance with Articles L.612-1 et seq. of the French Consumer Code, if a dispute could not be settled following a written complaint to our services, you may refer it free of charge to the consumer mediator we are registered with:',
             'ml_mediation_text_delai' => 'In accordance with Articles L.612-1 et seq. of the French Consumer Code, if our reply to your written complaint does not satisfy you, or if you receive no reply within 60 days, you may refer the dispute free of charge to the consumer mediator we are registered with:',
+            'ml_mediation_un_an' => 'The mediator must be contacted within one year of your written complaint to us (Article L.612-2 of the French Consumer Code).',
             'ml_mediation_sante' => 'Disputes arising from a service prescribed by a doctor are excluded.',
             'ml_intellectual' => 'Intellectual Property',
             'ml_intellectual_text' => 'The content of this website is protected by intellectual property rights, including copyright. Any reproduction of this content requires explicit prior agreement, in accordance with the Intellectual Property Code.',

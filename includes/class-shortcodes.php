@@ -918,6 +918,7 @@ class CCRGPD_Shortcodes
     {
         $out = '<p>' . esc_html(self::t(!empty($m['delai']) ? 'ml_mediation_text_delai' : 'ml_mediation_text')) . '</p>';
         $out .= self::mediator_block($m);
+        $out .= '<p>' . esc_html(self::t('ml_mediation_un_an')) . '</p>';
         if (!empty($m['sante'])) {
             $out .= '<p>' . esc_html(self::t('ml_mediation_sante')) . '</p>';
         }

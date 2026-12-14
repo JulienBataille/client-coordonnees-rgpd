@@ -4,7 +4,7 @@ Plugin WordPress qui centralise les coordonnées d'un site, génère ses pages l
 
 Développé pour industrialiser la production de sites vitrines : les coordonnées sont saisies une seule fois dans un écran d'administration, puis diffusées partout via des shortcodes. Un changement de numéro de téléphone se répercute sur l'ensemble du site sans toucher au contenu.
 
-**Version courante :** 6.0.1 · **WordPress :** 5.3+ (ability MCP : 6.9+), testé sur 7.2 · **PHP :** 7.4+
+**Version courante :** 6.0.2 · **WordPress :** 5.3+ (ability MCP : 6.9+), testé sur 7.2 · **PHP :** 7.4+
 
 ---
 
@@ -172,13 +172,14 @@ Banc sans serveur de base de données : WordPress fr_FR sur SQLite, WP-CLI, Form
 
 ```
 tests/migration.sh <dossier> [tag]   Six profils de sites types installés sur la dernière 5.x (ou le tag donné),
+                                     changements de texte voulus listés dans tests/expected-changes.txt,
                                      puis mise à jour vers la copie de travail : aucun écart de rendu public admis,
                                      aucune erreur PHP, contrôle par empreinte des pages légales.
 tests/suite.sh <dossier>             Tests fonctionnels sur un site neuf (validation des formulaires, cookies,
                                      sous-traitants, hébergeur, écran d'administration).
 ```
 
-Les deux tournent dans GitHub Actions à chaque push (`.github/workflows/tests.yml`), avec la vérification de syntaxe en PHP 7.4 et 8.3.
+Les deux tournent dans GitHub Actions à chaque push (`.github/workflows/tests.yml`), la migration depuis la dernière 5.x et depuis la dernière version stable, avec la vérification de syntaxe en PHP 7.4 et 8.3.
 
 **Procédure de publication** : une version qui change la logique de publication sort d'abord en préversion GitHub (`--prerelease`), que le parc ne reçoit pas (`/releases/latest` l'ignore). Elle est contrôlée sur deux ou trois préprods, puis promue en version stable.
 
@@ -254,6 +255,11 @@ GPL v2 ou ultérieure, comme WordPress.
 ---
 
 ## Historique
+
+**6.0.2**
+- Nouveau : les mentions légales rappellent que le médiateur de la consommation doit être saisi dans l'année qui suit la réclamation écrite (article L.612-2 du Code de la consommation), en français et en anglais. Les sites qui affichent un médiateur auront une nouvelle version archivée.
+- Analyse des champs : « CV » (ou « curriculum ») classé en données professionnelles, « commune » reconnue comme adresse. Seul le texte proposé change : le texte des formulaires déjà validés reste figé.
+- Tests : écarts de texte voulus déclarés par version (`tests/expected-changes.txt`), test de mise à jour depuis la dernière version stable.
 
 **6.0.1**
 - Correctif : alerte « Le passage en 6.0 a modifié le texte publié » levée à tort quand la dernière version archivée datait d'avant la 5.1.3 (5.1.3 installée sans archivage, faute de modification de réglage ou de passage du cron quotidien). Les corrections de la 5.1.3 étaient prises pour un écart de la migration. L'alerte devient un avertissement qui donne la date de la version comparée et la piste 5.1.3, renvoie vers l'historique et se retire par « J'ai relu, retirer l'alerte » (la trace reste dans le rapport `ccrgpd/status`).

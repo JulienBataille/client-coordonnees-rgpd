@@ -19,7 +19,7 @@ class CCRGPD_Form_Analyzer
         ],
         'entreprise' => [
             'label' => 'Données professionnelles',
-            'keywords' => ['societe', 'société', 'entreprise', 'company', 'siret', 'siren', 'tva', 'fonction', 'poste', 'job', 'service', 'departement', 'professionnel', 'professionnelle', 'employeur'],
+            'keywords' => ['societe', 'société', 'entreprise', 'company', 'siret', 'siren', 'tva', 'fonction', 'poste', 'job', 'service', 'departement', 'professionnel', 'professionnelle', 'employeur', 'cv', 'curriculum'],
             'icon' => '🏢',
         ],
         'naissance' => [
@@ -38,7 +38,7 @@ class CCRGPD_Form_Analyzer
                 // Téléphone
                 'telephone', 'téléphone', 'phone', 'tel', 'mobile', 'portable', 'fax', 'gsm',
                 // Adresse
-                'adresse', 'address', 'rue', 'street', 'ville', 'city', 'code postal', 'cp', 'zip', 'pays', 'country', 'region', 'région', 'cedex', 'postale'
+                'adresse', 'address', 'rue', 'street', 'ville', 'commune', 'city', 'code postal', 'cp', 'zip', 'pays', 'country', 'region', 'région', 'cedex', 'postale'
             ],
             'icon' => '👤',
         ],
@@ -393,7 +393,7 @@ class CCRGPD_Form_Analyzer
         
         // Mots-clés pour regrouper. Pas « pays » ni « country » : un pays ou un département seul n'est pas une adresse postale
         // (les sous-champs d'un champ adresse sont déjà regroupés par leur type dans analyze())
-        $addressKeywords = ['adresse', 'ville', 'city', 'code postal', 'cp', 'zip', 'rue', 'street', 'postale'];
+        $addressKeywords = ['adresse', 'ville', 'commune', 'city', 'code postal', 'cp', 'zip', 'rue', 'street', 'postale'];
         $nameKeywords = ['prénom', 'prenom', 'nom de famille', 'firstname', 'lastname'];
         
         $match = function ($text, $keywords) {

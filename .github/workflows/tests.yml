@@ -39,5 +39,9 @@ jobs:
           restore-keys: wp-
       - name: Migration depuis la dernière 5.x (aucune page publique ne doit changer)
         run: bash tests/migration.sh "${{ runner.temp }}/wp"
+      - name: Mise à jour depuis la dernière 6.x stable
+        run: bash tests/migration.sh "${{ runner.temp }}/wp" "$(gh release view --json tagName -q .tagName)"
+        env:
+          GH_TOKEN: ${{ github.token }}
       - name: Tests fonctionnels
         run: bash tests/suite.sh "${{ runner.temp }}/wp"
