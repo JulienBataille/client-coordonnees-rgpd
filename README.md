@@ -4,7 +4,7 @@ Plugin WordPress qui centralise les coordonnées d'un site, génère ses pages l
 
 Développé pour industrialiser la production de sites vitrines : les coordonnées sont saisies une seule fois dans un écran d'administration, puis diffusées partout via des shortcodes. Un changement de numéro de téléphone se répercute sur l'ensemble du site sans toucher au contenu.
 
-**Version courante :** 6.0.0 · **WordPress :** 5.3+ (ability MCP : 6.9+), testé sur 7.2 · **PHP :** 7.4+
+**Version courante :** 6.0.1 · **WordPress :** 5.3+ (ability MCP : 6.9+), testé sur 7.2 · **PHP :** 7.4+
 
 ---
 
@@ -254,6 +254,10 @@ GPL v2 ou ultérieure, comme WordPress.
 ---
 
 ## Historique
+
+**6.0.1**
+- Correctif : alerte « Le passage en 6.0 a modifié le texte publié » levée à tort quand la dernière version archivée datait d'avant la 5.1.3 (5.1.3 installée sans archivage, faute de modification de réglage ou de passage du cron quotidien). Les corrections de la 5.1.3 étaient prises pour un écart de la migration. L'alerte devient un avertissement qui donne la date de la version comparée et la piste 5.1.3, renvoie vers l'historique et se retire par « J'ai relu, retirer l'alerte » (la trace reste dans le rapport `ccrgpd/status`).
+- Nouveau : le texte des pages légales est archivé à chaque changement de version du plugin, avec la version qui l'a produit. Une prochaine migration comparera au dernier texte réellement en ligne.
 
 **6.0.0**
 Principe : ce qui est publié vient de réglages validés par une personne ; la détection ne fait plus que proposer et alerter.

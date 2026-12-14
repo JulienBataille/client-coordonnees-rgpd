@@ -235,7 +235,13 @@ class CCRGPD_Checks
         // ---------- Passage en 6.0 ----------
         $report = CCRGPD_Migration::report();
         if (!empty($report['changed'])) {
-            $add('error', 'outils', 'migration_changed', 'Le passage en 6.0 a modifié le texte publié de : ' . implode(', ', (array) $report['changed']) . '. La version précédente est conservée dans l\'historique (onglet Outils) : comparez et corrigez les réglages.');
+            $labels = ['mentions' => 'mentions légales', 'politique' => 'politique de confidentialité', 'accessibilite' => 'déclaration d\'accessibilité'];
+            $parts = [];
+            foreach ((array) $report['changed'] as $doc) {
+                $ref = (int) ($report['reference'][$doc] ?? 0);
+                $parts[] = ($labels[$doc] ?? $doc) . ($ref ? ' (comparée à la version archivée du ' . wp_date('d/m/Y', $ref) . ')' : '');
+            }
+            $add('warning', 'outils', 'migration_changed', 'Depuis le passage en 6.0, le texte publié diffère de la dernière version archivée : ' . implode(', ', $parts) . '. Si cette version date d\'avant la 5.1.3, l\'écart vient en principe des corrections de la 5.1.3 (rôles de Google et de Brevo, champs sans catégorie) et non de la migration. Comparez les deux versions dans l\'historique (onglet Outils), puis cliquez « J\'ai relu, retirer l\'alerte ».');
         }
 
         // ---------- SEO ----------

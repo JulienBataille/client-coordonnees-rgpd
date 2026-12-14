@@ -140,6 +140,32 @@ $ml = html_entity_decode(do_shortcode('[mentions_legales titre="0"]'), ENT_QUOTE
 ccrgpd_assert('DNS externe : « Hébergeur à renseigner »', stripos($ml, 'renseigner') !== false);
 ccrgpd_assert('DNS externe : erreur host_external', (ccrgpd_codes()['host_external'] ?? '') === 'error');
 
+// ---------- Référence archivée périmée (cas konclav : 5.1.3 jamais archivée) ----------
+wp_insert_post(['post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Politique', 'post_content' => '[politique_confidentialite titre="0"]']);
+CCRGPD_Tools::reset_page_cache();
+$state = CCRGPD_Versions::state();
+$state['politique'] = ['hash' => 'texte-5.1.2', 'date' => strtotime('2026-12-09 16:41'), 'post' => 0];
+update_option(CCRGPD_Versions::OPTION, $state, false);
+CCRGPD_Migration::compare_fingerprints(['date' => time(), 'trackers' => 'none', 'forms' => [], 'processors' => null, 'changed' => null]);
+$codes = ccrgpd_codes();
+ccrgpd_assert('écart à la migration : avertissement, pas erreur', ($codes['migration_changed'] ?? '') === 'warning', var_export($codes['migration_changed'] ?? null, true));
+$msg = implode(' ', array_column(array_filter(CCRGPD_Checks::all(true), function ($c) { return $c['code'] === 'migration_changed'; }), 'message'));
+ccrgpd_assert('écart à la migration : date de la référence et piste 5.1.3', strpos($msg, '09/12/2026') !== false && strpos($msg, '5.1.3') !== false, $msg);
+ob_start();
+CCRGPD_Admin::render_page();
+ccrgpd_assert('écart à la migration : bouton « J\'ai relu »', strpos(ob_get_clean(), 'ccrgpd_migration_ack') !== false);
+CCRGPD_Migration::acknowledge();
+$report = CCRGPD_Migration::report();
+ccrgpd_assert('« J\'ai relu » : alerte retirée, trace conservée', !isset(ccrgpd_codes()['migration_changed']) && ($report['acknowledged']['docs'] ?? []) === ['politique'] && $report['acknowledged']['by'] === wp_get_current_user()->user_login);
+
+// ---------- Archivage à chaque changement de version du plugin ----------
+update_option('ccrgpd_versions_plugin', '5.1.3', false);
+CCRGPD_Versions::on_plugin_version();
+CCRGPD_Versions::check();
+$state = CCRGPD_Versions::state();
+ccrgpd_assert('nouvelle version : texte archivé', ($state['politique']['hash'] ?? '') === CCRGPD_Versions::fingerprint(CCRGPD_Versions::render('politique')) && get_option('ccrgpd_versions_plugin') === CCRGPD_VERSION);
+ccrgpd_assert('archive : version du plugin notée', get_post_meta((int) $state['politique']['post'], '_ccrgpd_plugin', true) === CCRGPD_VERSION);
+
 // ---------- Plus aucune trace du scanner ----------
 ccrgpd_assert('classes retirées', !class_exists('CCRGPD_Scanner', false) && !class_exists('CCRGPD_Form_Usage', false));
 ccrgpd_assert('aucune tâche planifiée du scanner', !wp_next_scheduled('ccrgpd_weekly_scan') && !wp_next_scheduled('ccrgpd_wpconsent_sync'));

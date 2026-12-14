@@ -115,13 +115,27 @@ class CCRGPD_Migration
     {
         $state = CCRGPD_Versions::state();
         $changed = [];
+        $reference = [];
         foreach (array_keys(CCRGPD_Versions::DOCS) as $doc) {
             if (empty($state[$doc]['hash'])) continue;
             if (CCRGPD_Versions::fingerprint(CCRGPD_Versions::render($doc)) !== $state[$doc]['hash']) {
                 $changed[] = $doc;
+                $reference[$doc] = (int) ($state[$doc]['date'] ?? 0);
             }
         }
         $report['changed'] = $changed;
+        $report['reference'] = $reference;
+        update_option(self::REPORT, $report, false);
+    }
+
+    /** « J'ai relu » : l'écart a été comparé dans l'historique, l'alerte est retirée (la trace reste dans le rapport) */
+    public static function acknowledge()
+    {
+        $report = self::report();
+        if (!$report || empty($report['changed'])) return;
+        $user = wp_get_current_user();
+        $report['acknowledged'] = ['docs' => $report['changed'], 'by' => $user && $user->exists() ? $user->user_login : 'mcp', 'at' => time()];
+        $report['changed'] = [];
         update_option(self::REPORT, $report, false);
     }
 

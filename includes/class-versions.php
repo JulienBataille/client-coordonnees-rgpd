@@ -30,6 +30,9 @@ class CCRGPD_Versions
     {
         add_action('init', [__CLASS__, 'register_post_type']);
         add_action('init', [__CLASS__, 'schedule_cron']);
+        // Nouvelle version du plugin : archive le texte qu'elle publie, pour qu'une migration ultérieure
+        // compare au dernier texte réellement en ligne (et non à celui d'une version plus ancienne)
+        add_action('init', [__CLASS__, 'on_plugin_version'], 100);
         add_action(self::CRON, [__CLASS__, 'check']);
         // Changements dans WPConsent (services, cookies, scans) : le tableau des cookies de la politique change
         add_action('wpconsent_scan_data_saved', [__CLASS__, 'schedule_check']);
@@ -70,6 +73,13 @@ class CCRGPD_Versions
         if ($taxonomy === 'wpconsent_category') {
             self::schedule_check();
         }
+    }
+
+    public static function on_plugin_version()
+    {
+        if (get_option('ccrgpd_versions_plugin') === CCRGPD_VERSION) return;
+        update_option('ccrgpd_versions_plugin', CCRGPD_VERSION, false);
+        self::schedule_check();
     }
 
     /** Une vérification en fin de requête, même si plusieurs choses changent */
@@ -168,7 +178,7 @@ class CCRGPD_Versions
                 'post_status' => 'private',
                 'post_title' => sprintf('%s, %s', CCRGPD_Shortcodes::t($def[1]), wp_date('d/m/Y H:i', $now)),
                 'post_content' => $html,
-                'meta_input' => ['_ccrgpd_doc' => $doc, '_ccrgpd_hash' => $hash],
+                'meta_input' => ['_ccrgpd_doc' => $doc, '_ccrgpd_hash' => $hash, '_ccrgpd_plugin' => CCRGPD_VERSION],
             ], true);
             $state[$doc] = ['hash' => $hash, 'date' => $now, 'post' => is_wp_error($id) ? 0 : (int) $id];
             $changed[] = $doc;

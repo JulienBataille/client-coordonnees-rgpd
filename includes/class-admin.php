@@ -372,7 +372,16 @@ class CCRGPD_Admin
                 ?>
                 <div class="ccrgpd-alert ccrgpd-alert--<?php echo esc_attr($c['level']); ?>">
                     <?php echo esc_html($c['message']); ?>
+                    <?php if ($c['code'] === 'migration_changed') : ?>
+                        <a href="#tab-outils" class="ccrgpd-goto">Historique →</a>
+                        <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" style="margin-top:8px">
+                            <input type="hidden" name="action" value="ccrgpd_migration_ack">
+                            <?php wp_nonce_field('ccrgpd_migration_ack'); ?>
+                            <button type="submit" class="button button-secondary">J'ai relu, retirer l'alerte</button>
+                        </form>
+                    <?php else : ?>
                     <a href="#tab-<?php echo esc_attr($c['tab']); ?>" class="ccrgpd-goto"><?php echo esc_html($tab); ?> →</a>
+                    <?php endif; ?>
                 </div>
             <?php endforeach; ?>
         </div>

@@ -24,6 +24,7 @@ class CCRGPD_Tools
         add_action('admin_post_ccrgpd_create_pages', [__CLASS__, 'handle_create_pages']);
         add_action('admin_post_ccrgpd_export', [__CLASS__, 'handle_export']);
         add_action('admin_post_ccrgpd_import', [__CLASS__, 'handle_import']);
+        add_action('admin_post_ccrgpd_migration_ack', [__CLASS__, 'handle_migration_ack']);
     }
 
     // ==================== PAGES ====================
@@ -217,6 +218,14 @@ class CCRGPD_Tools
         $msg = is_wp_error($res) ? ['Erreur : ' . $res->get_error_message()] : [sprintf('%d réglage(s) importé(s) (%s).', $res, $mode === 'template' ? 'gabarit, sans les coordonnées ni les formulaires' : 'import complet')];
         set_transient('ccrgpd_notice_' . get_current_user_id(), $msg, 60);
         self::back('tab-outils');
+    }
+
+    public static function handle_migration_ack()
+    {
+        self::guard('ccrgpd_migration_ack');
+        CCRGPD_Migration::acknowledge();
+        set_transient('ccrgpd_notice_' . get_current_user_id(), ['Alerte du passage en 6.0 retirée.'], 60);
+        self::back('tab-conformite');
     }
 
     private static function guard($action)
