@@ -4,7 +4,7 @@ Plugin WordPress qui centralise les coordonnées d'un site, génère ses pages l
 
 Développé pour industrialiser la production de sites vitrines : les coordonnées sont saisies une seule fois dans un écran d'administration, puis diffusées partout via des shortcodes. Un changement de numéro de téléphone se répercute sur l'ensemble du site sans toucher au contenu.
 
-**Version courante :** 6.0.3 · **WordPress :** 5.3+ (ability MCP : 6.9+), testé sur 7.2 · **PHP :** 7.4+
+**Version courante :** 6.0.4 · **WordPress :** 5.3+ (ability MCP : 6.9+), testé sur 7.2 · **PHP :** 7.4+
 
 ---
 
@@ -172,7 +172,7 @@ Banc sans serveur de base de données : WordPress fr_FR sur SQLite, WP-CLI, Form
 
 ```
 tests/migration.sh <dossier> [tag]   Six profils de sites types installés sur la dernière 5.x (ou le tag donné),
-                                     changements de texte voulus listés dans tests/expected-changes.txt,
+                                     changements voulus listés dans tests/expected-changes/<tag>.txt,
                                      puis mise à jour vers la copie de travail : aucun écart de rendu public admis,
                                      aucune erreur PHP, contrôle par empreinte des pages légales.
 tests/suite.sh <dossier>             Tests fonctionnels sur un site neuf (validation des formulaires, cookies,
@@ -255,6 +255,11 @@ GPL v2 ou ultérieure, comme WordPress.
 ---
 
 ## Historique
+
+**6.0.4**
+- Correctif : le verrou du contrôle des versions passait par `add_option()`, dont l'INSERT ... ON DUPLICATE KEY UPDATE répond « vrai » à une seconde requête : deux contrôles pouvaient tourner ensemble (la relecture de l'empreinte en base évitait déjà le doublon). Verrou par INSERT IGNORE direct, reprise d'un verrou périmé (plus de 60 s) par une seule requête.
+- Correctif : un contrôle refusé parce qu'un autre tournait était perdu ; un changement de réglage tombé à ce moment n'était archivé, et sa date n'avançait, qu'au contrôle quotidien. Il est replanifié une minute plus tard.
+- Tests : écarts de texte admis déclarés par version de référence (`tests/expected-changes/<tag>.txt`). Aucun texte publié ne change.
 
 **6.0.3**
 - Correctif (texte proposé) : une commune ou une ville seule devenait « adresse postale », ce qui annonçait une adresse complète non collectée. « Adresse postale » n'est plus proposé que si une rue ou une adresse est demandée ; sinon le libellé est repris tel quel. Les sigles restent en capitales (CV, SIRET, TVA...).

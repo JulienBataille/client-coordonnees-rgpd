@@ -1,0 +1,6 @@
+# Écarts de rendu admis entre la v5.1.3 et la version en cours (tests/migration.sh), un par ligne :
+# « +ligne » ajoutée, « -ligne » retirée. Changements voulus : délai d'un an pour saisir le médiateur (6.0.2),
+# CV classé en données professionnelles, sigle en capitales (6.0.2, 6.0.3).
++<p>Le médiateur doit être saisi dans un délai d'un an à compter de votre réclamation écrite auprès de nos services (article L.612-2 du Code de la consommation).</p>
+-<strong>Informations sur votre demande</strong> : cv</td>
++<strong>Données professionnelles</strong> : CV</td>

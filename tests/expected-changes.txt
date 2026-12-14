@@ -1,5 +1,0 @@
-# Écarts de rendu voulus par la version en cours (tests/migration.sh). À vider après publication.
-# 6.0.2 et 6.0.3 (la dernière stable est la 6.0.1) : délai d'un an pour saisir le médiateur ; un CV classé en données professionnelles, sigle en capitales.
-+<p>Le médiateur doit être saisi dans un délai d'un an à compter de votre réclamation écrite auprès de nos services (article L.612-2 du Code de la consommation).</p>
--<strong>Informations sur votre demande</strong> : cv</td>
-+<strong>Données professionnelles</strong> : CV</td>

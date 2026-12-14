@@ -2,8 +2,8 @@
 # Test de migration : pour chaque profil de site, installe la version de référence (tag Git), installe le profil,
 # capture le rendu public, remplace le plugin par la copie de travail, puis compare.
 # Aucun écart n'est admis : la mise à jour ne doit modifier aucune page publique, sauf les lignes listées dans
-# tests/expected-changes.txt (changements de texte voulus par la version : « +ligne » ajoutée, « -ligne » retirée).
-# Ce fichier se vide une fois la version publiée.
+# tests/expected-changes/<référence>.txt (changements de texte voulus depuis cette référence : « +ligne » ajoutée,
+# « -ligne » retirée). Sans fichier pour la référence, aucun écart n'est admis.
 #
 # Usage : tests/migration.sh <dossier WordPress de test> [référence, par défaut le dernier tag v5.*] [profils séparés par des espaces]
 set -uo pipefail
@@ -24,7 +24,7 @@ install_work() {
     rm -rf "$PLUGINS/client-coordonnees-rgpd"; mkdir -p "$PLUGINS/client-coordonnees-rgpd"
     (cd "$REPO" && tar -c --exclude=.git --exclude=tests --exclude=docs --exclude=.github . ) | tar -x -C "$PLUGINS/client-coordonnees-rgpd"
 }
-EXPECTED="$REPO/tests/expected-changes.txt"
+EXPECTED="$REPO/tests/expected-changes/$REF.txt"
 # Écarts non listés dans expected-changes.txt (vide = rien d'inattendu)
 unexpected_diff() {
     diff "$1" "$2" | sed -n 's/^< /-/p; s/^> /+/p' | tr -d '\r' | { if [ -s "$EXPECTED" ]; then grep -vxFf <(grep -v '^#' "$EXPECTED" | tr -d '\r'); else cat; fi; }

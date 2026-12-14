@@ -14,6 +14,7 @@ class CCRGPD_Versions
     public const POST_TYPE = 'ccrgpd_version';
     public const OPTION = 'ccrgpd_versions';
     public const CRON = 'ccrgpd_daily_versions';
+    public const RETRY = 'ccrgpd_versions_retry';
     public const KEEP = 30;
     private const LOCK = 'ccrgpd_versions_lock';
 
@@ -35,6 +36,7 @@ class CCRGPD_Versions
         // compare au dernier texte réellement en ligne (et non à celui d'une version plus ancienne)
         add_action('init', [__CLASS__, 'on_plugin_version'], 100);
         add_action(self::CRON, [__CLASS__, 'check']);
+        add_action(self::RETRY, [__CLASS__, 'check']);
         // Changements dans WPConsent (services, cookies, scans) : le tableau des cookies de la politique change
         add_action('wpconsent_scan_data_saved', [__CLASS__, 'schedule_check']);
         add_action('created_term', [__CLASS__, 'on_term'], 10, 3);
@@ -67,6 +69,7 @@ class CCRGPD_Versions
     public static function unschedule()
     {
         wp_clear_scheduled_hook(self::CRON);
+        wp_clear_scheduled_hook(self::RETRY);
     }
 
     public static function on_term($term_id, $tt_id = 0, $taxonomy = '')
@@ -160,16 +163,41 @@ class CCRGPD_Versions
      */
     public static function check()
     {
-        // Deux requêtes simultanées archiveraient la même version : verrou atomique (clé unique de la table des options)
-        if (!add_option(self::LOCK, time(), '', false)) {
-            if (time() - (int) get_option(self::LOCK) < 60) return [];
-            update_option(self::LOCK, time(), false);
+        // Deux requêtes simultanées archiveraient la même version : un seul contrôle à la fois
+        if (!self::lock()) {
+            // L'autre contrôle a pu rendre le texte avant le changement de cette requête : on le refait dans une minute
+            if (!wp_next_scheduled(self::RETRY)) {
+                wp_schedule_single_event(time() + MINUTE_IN_SECONDS, self::RETRY);
+            }
+            return [];
         }
         try {
             return self::do_check();
         } finally {
-            delete_option(self::LOCK);
+            self::unlock();
         }
+    }
+
+    /**
+     * Verrou en base, sans l'API des options : add_option() fait un INSERT ... ON DUPLICATE KEY UPDATE et répond
+     * « vrai » à la seconde requête. INSERT IGNORE n'insère qu'une fois ; un verrou de plus de 60 s (requête
+     * interrompue) n'est repris que par la requête dont la mise à jour aboutit.
+     */
+    private static function lock()
+    {
+        global $wpdb;
+        $now = time();
+        if ((int) $wpdb->query($wpdb->prepare("INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'no')", self::LOCK, (string) $now)) === 1) {
+            return true;
+        }
+        return (int) $wpdb->query($wpdb->prepare("UPDATE {$wpdb->options} SET option_value = %s WHERE option_name = %s AND option_value + 0 < %d", (string) $now, self::LOCK, $now - MINUTE_IN_SECONDS)) === 1;
+    }
+
+    private static function unlock()
+    {
+        global $wpdb;
+        $wpdb->delete($wpdb->options, ['option_name' => self::LOCK]);
+        wp_cache_delete(self::LOCK, 'options');
     }
 
     /** Empreinte de la dernière version archivée d'un document, lue en base (pas de cache objet) */

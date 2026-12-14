@@ -199,12 +199,22 @@ $good = CCRGPD_Versions::state()['politique']['hash'];
 $st = CCRGPD_Versions::state(); $st['politique']['hash'] = 'lu-perime'; update_option(CCRGPD_Versions::OPTION, $st, false);
 CCRGPD_Versions::check();
 ccrgpd_assert('état périmé (requête simultanée) : pas de doublon d\'archive', $count() === $before && CCRGPD_Versions::state()['politique']['hash'] === $good, $before . ' -> ' . $count());
-add_option('ccrgpd_versions_lock', time(), '', false);
+global $wpdb;
+$set_lock = function ($ts) use ($wpdb) {
+    $wpdb->delete($wpdb->options, ['option_name' => 'ccrgpd_versions_lock']);
+    $wpdb->insert($wpdb->options, ['option_name' => 'ccrgpd_versions_lock', 'option_value' => (string) $ts, 'autoload' => 'no']);
+};
+$lock_row = function () use ($wpdb) { return $wpdb->get_var("SELECT option_value FROM {$wpdb->options} WHERE option_name = 'ccrgpd_versions_lock'"); };
+wp_clear_scheduled_hook(CCRGPD_Versions::RETRY);
+$set_lock(time());
 $st = CCRGPD_Versions::state(); $st['politique']['hash'] = 'autre'; update_option(CCRGPD_Versions::OPTION, $st, false);
-ccrgpd_assert('verrou posé : contrôle ignoré', CCRGPD_Versions::check() === [] && CCRGPD_Versions::state()['politique']['hash'] === 'autre');
-delete_option('ccrgpd_versions_lock');
+ccrgpd_assert('verrou tenu par une autre requête : contrôle ignoré', CCRGPD_Versions::check() === [] && CCRGPD_Versions::state()['politique']['hash'] === 'autre' && $lock_row() !== null);
+ccrgpd_assert('contrôle ignoré : replanifié dans une minute', (int) wp_next_scheduled(CCRGPD_Versions::RETRY) > time() && (int) wp_next_scheduled(CCRGPD_Versions::RETRY) <= time() + 61);
+$set_lock(time() - 120);
 CCRGPD_Versions::check();
-ccrgpd_assert('verrou levé : contrôle repris', CCRGPD_Versions::state()['politique']['hash'] === $good && $count() === $before && !get_option('ccrgpd_versions_lock'));
+ccrgpd_assert('verrou périmé (requête interrompue) : repris, contrôle fait, verrou levé', CCRGPD_Versions::state()['politique']['hash'] === $good && $count() === $before && $lock_row() === null);
+CCRGPD_Versions::check();
+ccrgpd_assert('verrou libre : contrôle fait, verrou levé', $lock_row() === null && $count() === $before);
 ccrgpd_assert('archive : version du plugin notée', get_post_meta((int) $state['politique']['post'], '_ccrgpd_plugin', true) === CCRGPD_VERSION);
 
 // ---------- Plus aucune trace du scanner ----------
