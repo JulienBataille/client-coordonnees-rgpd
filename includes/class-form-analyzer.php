@@ -24,7 +24,7 @@ class CCRGPD_Form_Analyzer
         ],
         'naissance' => [
             'label' => 'Date de naissance',
-            'keywords' => ['naissance', 'birth', 'anniversaire', 'age', 'âge', 'date de naissance', 'né le', 'née le'],
+            'keywords' => ['naissance', 'birth', 'birthdate', 'birthday', 'anniversaire', 'age', 'âge', 'date de naissance', 'né le', 'née le'],
             'icon' => '🎂',
         ],
         // Catégorie large qui regroupe identité + coordonnées
@@ -42,14 +42,35 @@ class CCRGPD_Form_Analyzer
             ],
             'icon' => '👤',
         ],
+        // Champs que les mots-clés ne classent pas (dates, nombre de personnes, formule, choix...) :
+        // publiés sous leur libellé plutôt qu'omis de la politique
+        'demande' => [
+            'label' => 'Informations sur votre demande',
+            'keywords' => [],
+            'icon' => '📝',
+        ],
+    ];
+
+    /** Finalité proposée quand le nom du formulaire ne correspond à aucune suggestion */
+    public const GENERIC_PURPOSE = 'Répondre à votre demande';
+
+    /** Ordre d'affichage des catégories dans la politique */
+    private const DISPLAY_ORDER = ['identite', 'entreprise', 'naissance', 'documents', 'demande'];
+
+    /**
+     * Champs de contenu libre (message, objet, précisions...) : publiés sous « Informations sur votre demande »,
+     * sans être signalés comme non catégorisés
+     */
+    private const CONTENT_KEYWORDS = [
+        'message', 'commentaire', 'comment', 'sujet', 'objet', 'subject', 'question',
+        'demande', 'description', 'detail', 'détail', 'information', 'info', 'precision', 'précision',
+        'projet', 'titre',
     ];
 
     /**
-     * Mots-clés à ignorer (champs non pertinents pour les mentions légales)
+     * Mots-clés à ignorer (champs techniques, sans donnée à publier)
      */
     private const IGNORED_KEYWORDS = [
-        'message', 'commentaire', 'comment', 'sujet', 'objet', 'subject', 'question', 
-        'demande', 'description', 'detail', 'détail', 'information', 'info',
         'consentement', 'rgpd', 'gdpr', 'accepte', 'accept', 'conditions', 'cgu', 'declaration', 'déclaration',
         'captcha', 'recaptcha', 'securite', 'sécurité', 'verification', 'vérification',
         'fichier', 'file', 'attachment', 'piece jointe', 'pièce jointe', 'upload', 'telecharger',
@@ -57,8 +78,6 @@ class CCRGPD_Form_Analyzer
         'hidden', 'honeypot', 'page', 'url', 'site',
         // Données de connexion (anonymes ou hashées)
         'mot de passe', 'password', 'login', 'identifiant', 'username', 'pseudo', 'utilisateur',
-        // Contenu contextuel
-        'projet', 'titre',
     ];
 
     /**
@@ -128,6 +147,20 @@ class CCRGPD_Form_Analyzer
                 continue;
             }
             
+            // « Nom », « Votre nom », « Nom complet » : identité (« nom » seul n'est pas un mot-clé, à cause de « nom de la société »)
+            if (preg_match('/^(votre )?nom( complet| de famille)?$/', self::normalize($label))) {
+                if (!isset($result['categories']['identite'])) {
+                    $result['categories']['identite'] = [
+                        'info' => self::CATEGORIES['identite'],
+                        'fields' => [],
+                    ];
+                }
+                if (!in_array($label, $result['categories']['identite']['fields'], true)) {
+                    $result['categories']['identite']['fields'][] = $label;
+                }
+                continue;
+            }
+
             // Détecter la catégorie
             $category = self::detectCategory($label, $type);
             
@@ -144,12 +177,42 @@ class CCRGPD_Form_Analyzer
                     $result['categories'][$category]['fields'][] = $fieldLabel;
                 }
             } else {
-                // Champ non reconnu
-                $result['unrecognized'][] = $field;
+                // Contenu libre (message, objet...) : publié sans alerte. Autre champ non reconnu : publié
+                // sous « Informations sur votre demande » et signalé pour relecture (donnée sensible, autre catégorie)
+                if (!self::isContentLabel($label)) {
+                    $result['unrecognized'][] = $field;
+                }
+                $fieldLabel = $label ?: self::getDefaultLabelForType($type);
+                if (!isset($result['categories']['demande'])) {
+                    $result['categories']['demande'] = [
+                        'info' => self::CATEGORIES['demande'],
+                        'fields' => [],
+                    ];
+                }
+                if (!in_array($fieldLabel, $result['categories']['demande']['fields'], true)) {
+                    $result['categories']['demande']['fields'][] = $fieldLabel;
+                }
             }
         }
-        
+
+        // Ordre stable : identité d'abord, informations sur la demande en dernier
+        $ordered = [];
+        foreach (self::DISPLAY_ORDER as $key) {
+            if (isset($result['categories'][$key])) $ordered[$key] = $result['categories'][$key];
+        }
+        $result['categories'] = $ordered + $result['categories'];
+
         return $result;
+    }
+
+    /** Libellé d'un champ de contenu libre (message, objet, précisions...) */
+    private static function isContentLabel($label)
+    {
+        $normalized = self::normalize($label);
+        foreach (self::CONTENT_KEYWORDS as $kw) {
+            if (self::hasWord($normalized, self::normalize($kw), true)) return true;
+        }
+        return false;
     }
 
     /**
@@ -185,8 +248,9 @@ class CCRGPD_Form_Analyzer
             foreach ($catData['keywords'] as $keyword) {
                 $normalizedKeyword = self::normalize($keyword);
                 
-                // Vérifier dans le libellé
-                if ($normalized && strpos($normalized, $normalizedKeyword) !== false) {
+                // Vérifier dans le libellé, mot entier (pluriel admis) : « age » ne doit pas être trouvé dans « bagages »,
+                // ni « tel » dans « hôtel », ni « mme » dans « programme »
+                if ($normalized && self::hasWord($normalized, $normalizedKeyword)) {
                     return $catKey;
                 }
             }
@@ -245,11 +309,23 @@ class CCRGPD_Form_Analyzer
         if (empty($normalized)) return false;
         
         foreach (self::IGNORED_KEYWORDS as $ignored) {
-            if (strpos($normalized, self::normalize($ignored)) !== false) {
+            // Début de mot : « info » couvre « informations », mais « file » n'est plus trouvé dans « profile »
+            if (self::hasWord($normalized, self::normalize($ignored), true)) {
                 return true;
             }
         }
         return false;
+    }
+
+    /**
+     * Le mot-clé (déjà normalisé) figure-t-il dans le texte normalisé comme mot entier, pluriel en s ou x admis ?
+     * Avec $prefix, il suffit qu'un mot commence par le mot-clé.
+     */
+    private static function hasWord($normalized, $keyword, $prefix = false)
+    {
+        if ($normalized === '' || $keyword === '') return false;
+        $re = '/(?<![a-z0-9])' . preg_quote($keyword, '/') . ($prefix ? '' : '(?:s|x)?(?![a-z0-9])') . '/';
+        return (bool) preg_match($re, $normalized);
     }
 
     /**
@@ -313,25 +389,26 @@ class CCRGPD_Form_Analyzer
         $hasAddress = false;
         $hasName = false;
         $hasEmail = false;
-        $emailKeywords = ['mail', 'courriel'];
+        $emailKeywords = ['mail', 'email', 'courriel'];
         
         // Mots-clés pour regrouper. Pas « pays » ni « country » : un pays ou un département seul n'est pas une adresse postale
         // (les sous-champs d'un champ adresse sont déjà regroupés par leur type dans analyze())
         $addressKeywords = ['adresse', 'ville', 'city', 'code postal', 'cp', 'zip', 'rue', 'street', 'postale'];
         $nameKeywords = ['prénom', 'prenom', 'nom de famille', 'firstname', 'lastname'];
         
+        $match = function ($text, $keywords) {
+            foreach ($keywords as $kw) {
+                if (self::hasWord($text, self::normalize($kw))) return true;
+            }
+            return false;
+        };
+
         foreach ($fields as $field) {
             $lower = mb_strtolower(trim($field), 'UTF-8');
+            $norm = self::normalize($field);
 
             // E-mail en premier : « Adresse e-mail » ne doit pas devenir « adresse postale »
-            $isEmail = false;
-            foreach ($emailKeywords as $kw) {
-                if (strpos($lower, $kw) !== false) {
-                    $isEmail = true;
-                    break;
-                }
-            }
-            if ($isEmail) {
+            if ($match($norm, $emailKeywords)) {
                 if (!$hasEmail) {
                     $simplified[] = 'adresse e-mail';
                     $hasEmail = true;
@@ -340,14 +417,7 @@ class CCRGPD_Form_Analyzer
             }
             
             // Vérifier si c'est un champ d'adresse
-            $isAddress = false;
-            foreach ($addressKeywords as $kw) {
-                if (strpos($lower, $kw) !== false) {
-                    $isAddress = true;
-                    break;
-                }
-            }
-            if ($isAddress) {
+            if ($match($norm, $addressKeywords)) {
                 if (!$hasAddress) {
                     $simplified[] = 'adresse postale';
                     $hasAddress = true;
@@ -359,18 +429,13 @@ class CCRGPD_Form_Analyzer
             $isName = false;
             
             // Cas spécial : "nom" exactement (mais pas "nom d'utilisateur", "nom de société", etc.)
-            if ($lower === 'nom') {
+            if (preg_match('/^(votre )?nom( complet| de famille)?$/', $norm)) {
                 $isName = true;
             }
             
             // Sinon vérifier les autres keywords
             if (!$isName) {
-                foreach ($nameKeywords as $kw) {
-                    if (strpos($lower, $kw) !== false) {
-                        $isName = true;
-                        break;
-                    }
-                }
+                $isName = $match($norm, $nameKeywords);
             }
             
             if ($isName) {
@@ -482,7 +547,7 @@ class CCRGPD_Form_Analyzer
         }
 
         // Valeurs par défaut si aucune correspondance
-        $found = $found ?: ['purpose' => '', 'legal_basis' => 'legitimate_interest', 'retention' => '3_years'];
+        $found = $found ?: ['purpose' => self::GENERIC_PURPOSE, 'legal_basis' => 'legitimate_interest', 'retention' => '3_years'];
 
         // Collectivité : la plupart des traitements relèvent de sa mission d'intérêt public (art. 6.1.e)
         if (get_option('client_profile') === 'collectivite' && in_array($found['legal_basis'], self::PUBLIC_BODY_BASES, true)) {

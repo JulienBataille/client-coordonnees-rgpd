@@ -30,6 +30,7 @@ class CCRGPD_Settings
         'client_raison_sociale' => 'text',
         'client_address_siege' => 'textarea',
         'client_responsable' => 'text',
+        'client_responsable_titre' => 'responsable_titre',
         'client_forme_juridique' => 'forme',
         'client_forme_juridique_autre' => 'text',
         'client_capital' => 'text',
@@ -41,6 +42,8 @@ class CCRGPD_Settings
         'client_mediateur_name' => 'text',
         'client_mediateur_address' => 'textarea',
         'client_mediateur_url' => 'url',
+        'client_mediateur_delai' => 'bool',
+        'client_mediateur_sante' => 'bool',
         'client_dpo_name' => 'text',
         'client_dpo_email' => 'email',
         'client_dpo_address' => 'textarea',
@@ -144,6 +147,8 @@ class CCRGPD_Settings
                 return isset(CCRGPD_Constants::COUNTRIES[$value]) ? $value : 'FR';
             case 'profile':
                 return isset(CCRGPD_Constants::PROFILES[$value]) ? (string) $value : '';
+            case 'responsable_titre':
+                return isset(CCRGPD_Constants::RESPONSABLE_TITRES[$value]) ? (string) $value : '';
             case 'forme':
                 return isset(CCRGPD_Constants::FORMES_JURIDIQUES[$value]) ? (string) $value : '';
             case 'host_mode':

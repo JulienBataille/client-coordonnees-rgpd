@@ -286,6 +286,19 @@ class CCRGPD_Scanner
                 }
             }
         }
+        // Façades à chargement différé (carte ou vidéo chargée au clic, data-src sur un div ou un bouton) :
+        // retenues seulement si l'adresse est une intégration, pas un lien vers une fiche ou un profil
+        if (preg_match_all('#<([a-z][a-z0-9-]*)\b([^>]*\bdata-[a-z0-9-]*src\s*=\s*(["\'])(https?://[^"\']+)\3[^>]*)>#i', $html, $lazy, PREG_SET_ORDER)) {
+            foreach ($lazy as $l) {
+                $el = strtolower($l[1]);
+                if (in_array($el, ['script', 'iframe', 'img', 'link', 'source', 'embed', 'video', 'audio'], true)) continue;
+                $u = html_entity_decode($l[4], ENT_QUOTES);
+                $key = self::classify($u);
+                if ($key !== '' && CCRGPD_Trackers::is_embed_url($key, $u)) {
+                    $urls[] = [$u, 'façade ' . $el];
+                }
+            }
+        }
         // Adresses écrites dans les scripts en ligne (chargeurs, snippets)
         if (preg_match_all('#<script\b([^>]*)>(.*?)</script>#is', $html, $inline, PREG_SET_ORDER)) {
             foreach ($inline as $sc) {

@@ -184,7 +184,7 @@ class CCRGPD_Shortcodes
     {
         $m = self::mediator();
         if (!$m) return '';
-        return '<p>' . esc_html(self::t('ml_mediation_text')) . '</p>' . self::mediator_block($m);
+        return self::mediation_html($m);
     }
 
     public static function site_title()
@@ -416,7 +416,8 @@ class CCRGPD_Shortcodes
         echo '</p>';
 
         if ($r) {
-            echo '<p><strong>' . esc_html(self::t('ml_responsible')) . '</strong> ' . esc_html($r) . '</p>';
+            $titre = get_option('client_responsable_titre') === 'directrice' ? 'ml_responsible_directrice' : 'ml_responsible';
+            echo '<p><strong>' . esc_html(self::t($titre)) . '</strong> ' . esc_html($r) . '</p>';
         }
         echo '</div>';
 
@@ -462,8 +463,7 @@ class CCRGPD_Shortcodes
         if ($m) {
             echo '<div class="ccrgpd-section ccrgpd-section--mediation">';
             echo '<h2>' . esc_html(self::t('ml_mediation')) . '</h2>';
-            echo '<p>' . esc_html(self::t('ml_mediation_text')) . '</p>';
-            echo self::mediator_block($m);
+            echo self::mediation_html($m);
             echo '</div>';
         }
 
@@ -601,7 +601,13 @@ class CCRGPD_Shortcodes
             $out .= do_shortcode('[wpconsent_cookie_policy]');
             if (CCRGPD_Trackers::uses_google()) {
                 $mode = CCRGPD_Settings::get('ccrgpd_consent_mode');
-                $out .= '<p>' . esc_html(self::t($mode === 'advanced' ? 'cookies_consent_advanced' : 'cookies_consent_basic')) . '</p>';
+                if ($mode === 'advanced') {
+                    $out .= '<p>' . esc_html(self::t('cookies_consent_advanced')) . '</p>';
+                } else {
+                    // Finalités des seuls services Google publiés (GA4 seul : « mesure d'audience », sans publicité inventée)
+                    $purposes = CCRGPD_Trackers::google_purposes(self::get_lang() === 'en_US');
+                    $out .= '<p>' . esc_html($purposes ? sprintf(self::t('cookies_consent_basic_services'), implode(', ', $purposes)) : self::t('cookies_consent_basic')) . '</p>';
+                }
             }
         } elseif ($situation === 'unmanaged') {
             // Traceurs déclarés sans gestionnaire de consentement : liste honnête des services, signalée en erreur dans l'admin
@@ -860,7 +866,20 @@ class CCRGPD_Shortcodes
             'name' => $name,
             'address' => trim((string) get_option('client_mediateur_address', '')),
             'url' => trim((string) get_option('client_mediateur_url', '')),
+            'delai' => (bool) get_option('client_mediateur_delai'),
+            'sante' => (bool) get_option('client_mediateur_sante'),
         ];
+    }
+
+    /** Texte de la médiation, coordonnées du médiateur et précisions cochées dans l'onglet Juridique */
+    private static function mediation_html($m)
+    {
+        $out = '<p>' . esc_html(self::t(!empty($m['delai']) ? 'ml_mediation_text_delai' : 'ml_mediation_text')) . '</p>';
+        $out .= self::mediator_block($m);
+        if (!empty($m['sante'])) {
+            $out .= '<p>' . esc_html(self::t('ml_mediation_sante')) . '</p>';
+        }
+        return $out;
     }
 
     private static function mediator_block($m)

@@ -41,6 +41,12 @@ class CCRGPD_Constants
         'collectivite' => 'Collectivité ou établissement public',
     ];
 
+    /** Libellé du directeur de la publication dans les mentions légales (vide : Directeur) */
+    public const RESPONSABLE_TITRES = [
+        '' => 'Directeur de la publication',
+        'directrice' => 'Directrice de la publication',
+    ];
+
     public const FORMES_JURIDIQUES = [
         '' => '-- Sélectionner --',
         'EI' => 'Entrepreneur individuel (EI)',
@@ -229,6 +235,7 @@ class CCRGPD_Constants
             'ml_editor' => 'Éditeur du site',
             'ml_editor_intro' => 'Le site %s est édité par :',
             'ml_responsible' => 'Directeur de la publication :',
+            'ml_responsible_directrice' => 'Directrice de la publication :',
             'ml_capital' => 'au capital de %s',
             'ml_siret' => 'SIRET',
             'ml_rcs' => 'RCS',
@@ -252,6 +259,8 @@ class CCRGPD_Constants
             // Mentions légales - Médiation
             'ml_mediation' => 'Médiation de la consommation',
             'ml_mediation_text' => 'Conformément aux articles L.612-1 et suivants du Code de la consommation, en cas de litige que nous n\'aurions pas pu régler à la suite d\'une réclamation écrite adressée à nos services, vous pouvez recourir gratuitement au médiateur de la consommation dont nous relevons :',
+            'ml_mediation_text_delai' => 'Conformément aux articles L.612-1 et suivants du Code de la consommation, si notre réponse à votre réclamation écrite ne vous satisfait pas, ou en l\'absence de réponse dans un délai de 60 jours, vous pouvez recourir gratuitement au médiateur de la consommation dont nous relevons :',
+            'ml_mediation_sante' => 'Sont exclus les litiges nés d\'une prestation qui a fait l\'objet d\'une prescription médicale par un médecin.',
 
             // Mentions légales - Propriété intellectuelle
             'ml_intellectual' => 'Propriété intellectuelle',
@@ -335,7 +344,8 @@ class CCRGPD_Constants
             'cookies_admin_sentence' => 'L\'espace d\'administration, réservé à l\'éditeur du site, utilise des cookies techniques indispensables à la connexion.',
             'cookies_services_title' => 'Services tiers utilisés',
             'cookies_services_intro' => 'Les services suivants peuvent déposer des cookies ou lire des informations sur votre terminal :',
-            'cookies_consent_basic' => 'Les services de Google (mesure d\'audience, publicité) ne sont chargés qu\'après votre consentement : en cas de refus, aucune donnée ne leur est transmise.',
+            'cookies_consent_basic' => 'Les services de Google ne sont chargés qu\'après votre consentement : en cas de refus, aucune donnée ne leur est transmise.',
+            'cookies_consent_basic_services' => 'Les services de Google (%s) ne sont chargés qu\'après votre consentement : en cas de refus, aucune donnée ne leur est transmise.',
             'cookies_consent_advanced' => 'Lorsque vous refusez les cookies de mesure d\'audience ou de publicité, les balises Google envoient tout de même des signaux sans cookie (mode de consentement avancé) : ils contiennent des informations techniques (adresse IP, type de navigateur, page consultée, horodatage), sans identifiant persistant, et permettent à Google d\'estimer la fréquentation du site.',
 
             // Matomo
@@ -424,6 +434,7 @@ class CCRGPD_Constants
             'ml_editor' => 'Website Publisher',
             'ml_editor_intro' => 'The website %s is published by:',
             'ml_responsible' => 'Publication director:',
+            'ml_responsible_directrice' => 'Publication director:',
             'ml_capital' => 'with a share capital of %s',
             'ml_siret' => 'SIRET',
             'ml_rcs' => 'Trade and Companies Register (RCS)',
@@ -441,6 +452,8 @@ class CCRGPD_Constants
             'ml_host_missing' => 'Hosting provider to be specified.',
             'ml_mediation' => 'Consumer mediation',
             'ml_mediation_text' => 'In accordance with Articles L.612-1 et seq. of the French Consumer Code, if a dispute could not be settled following a written complaint to our services, you may refer it free of charge to the consumer mediator we are registered with:',
+            'ml_mediation_text_delai' => 'In accordance with Articles L.612-1 et seq. of the French Consumer Code, if our reply to your written complaint does not satisfy you, or if you receive no reply within 60 days, you may refer the dispute free of charge to the consumer mediator we are registered with:',
+            'ml_mediation_sante' => 'Disputes arising from a service prescribed by a doctor are excluded.',
             'ml_intellectual' => 'Intellectual Property',
             'ml_intellectual_text' => 'The content of this website is protected by intellectual property rights, including copyright. Any reproduction of this content requires explicit prior agreement, in accordance with the Intellectual Property Code.',
             'ml_intellectual_contact' => 'For any request for authorization or information, please contact us by email: %s.',
@@ -501,7 +514,8 @@ class CCRGPD_Constants
             'cookies_admin_sentence' => 'The administration area, reserved for the site publisher, uses technical cookies that are strictly necessary for logging in.',
             'cookies_services_title' => 'Third-party services',
             'cookies_services_intro' => 'The following services may store cookies on or read information from your device:',
-            'cookies_consent_basic' => 'Google services (audience measurement, advertising) are only loaded after your consent: if you refuse, no data is sent to them.',
+            'cookies_consent_basic' => 'Google services are only loaded after your consent: if you refuse, no data is sent to them.',
+            'cookies_consent_basic_services' => 'Google services (%s) are only loaded after your consent: if you refuse, no data is sent to them.',
             'cookies_consent_advanced' => 'When you refuse audience measurement or advertising cookies, Google tags still send cookieless signals (advanced consent mode): they contain technical information (IP address, browser type, page viewed, timestamp), without any persistent identifier, and allow Google to estimate the site\'s traffic.',
             'matomo_title' => 'Audience measurement',
             'matomo_exempt_text' => 'This site uses Matomo to produce traffic statistics. This tool is configured to be exempt from consent under the conditions set by the CNIL: it is used solely to measure the site\'s audience, the data is neither combined with other processing nor shared with third parties, trackers have a lifetime of 13 months at most and the data collected is kept for 25 months at most.',

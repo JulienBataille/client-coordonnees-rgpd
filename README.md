@@ -4,7 +4,7 @@ Plugin WordPress qui centralise les coordonnées d'un site, génère ses pages l
 
 Développé pour industrialiser la production de sites vitrines : les coordonnées sont saisies une seule fois dans un écran d'administration, puis diffusées partout via des shortcodes. Un changement de numéro de téléphone se répercute sur l'ensemble du site sans toucher au contenu.
 
-**Version courante :** 5.1.2 · **WordPress :** 5.3+ (ability MCP : 6.9+), testé sur 7.2 · **PHP :** 7.4+
+**Version courante :** 5.1.3 · **WordPress :** 5.3+ (ability MCP : 6.9+), testé sur 7.2 · **PHP :** 7.4+
 
 ---
 
@@ -239,6 +239,16 @@ GPL v2 ou ultérieure, comme WordPress.
 ---
 
 ## Historique
+
+**5.1.3**
+- Correctif : l'analyse des champs cherchait ses mots-clés n'importe où dans le libellé. « Nombre et type de bagages » était classé en date de naissance (« age » dans « bagages »), et le même piège guettait « hôtel » (« tel »), « programme » (« mme »), « agence » (« age »). Mots entiers désormais (pluriel admis), début de mot pour les champs ignorés.
+- Correctif : les champs sans catégorie (dates, nombre de personnes, formule, choix...) disparaissaient de la politique. Ils sont publiés sous « Informations sur votre demande », avec les champs de contenu libre (message, objet, précisions) ; l'alerte de relecture ne s'affiche plus quand « Données collectées » est saisi à la main. « Nom » ou « Votre nom » seul est classé en identité.
+- Correctif : finalité vide publiée « - ». Finalité par défaut « Répondre à votre demande », signalée dans l'onglet Conformité pour être précisée ; traitement hors formulaire sans finalité en erreur.
+- Correctif : rôle de Google figé (« mesure d'audience, cartes, vidéos ») et phrase du mode de consentement figée (« mesure d'audience, publicité »). Les deux nomment désormais les services Google réellement publiés et leur finalité (GA4 seul : « Google Analytics (mesure d'audience) »).
+- Correctif : Brevo annoncé pour « l'envoi des e-mails du site et des campagnes » quand il ne sert que de relais SMTP ; rôle « Envoi des e-mails du site » dans ce cas.
+- Correctif : carte Google Maps intégrée en `www.google.com/maps?...&output=embed` non reconnue, et façade à chargement différé (carte chargée au clic, `data-src` sur un `div` ou un bouton) ignorée par le scanner.
+- Nouveau : libellé « Directeur » ou « Directrice de la publication » au choix (onglet Juridique).
+- Nouveau : précisions de la médiation à cocher, délai de 60 jours avant saisine et exclusion des prestations sous prescription médicale (établissements thermaux, soins), publiées dans les mentions légales et dans `[client_mediateur]`.
 
 **5.1.2**
 - Correctif : un simple lien vers Google Maps (fiche Google `maps.google.com/?cid=`, lien de localisation dans un réglage Astra, un widget ou un contenu) était pris pour une carte intégrée, d'où une fausse erreur « Google Maps détecté mais absent de WPConsent ». Seules les intégrations comptent : iframe `/maps/embed`, ancien format `?output=embed` (bloc carte Spectra), API JavaScript Maps, bloc `uagb/google-map`.

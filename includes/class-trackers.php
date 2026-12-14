@@ -75,8 +75,11 @@ class CCRGPD_Trackers
         'meta_embed' => ['facebook.com/plugins/', 'instagram.com/embed','"providernameslug":"instagram"', '"providernameslug":"facebook"'],
     ];
 
-    /** Adresse d'intégration Google Maps : /maps/embed, ancien format ?output=embed (bloc carte Spectra), API Maps */
-    public const MAPS_EMBED_RE = '#google\.[a-z.]+/maps/embed|maps\.google\.[a-z.]+/maps\?[^\s"\'<>]*output=embed|maps\.googleapis\.com/maps/api/#';
+    /**
+     * Adresse d'intégration Google Maps : /maps/embed, ancien format ?output=embed (bloc carte Spectra,
+     * maps.google.com ou www.google.com), API Maps
+     */
+    public const MAPS_EMBED_RE = '#google\.[a-z.]+/maps/embed|google\.[a-z.]+/maps\?[^\s"\'<>]*output=embed|maps\.googleapis\.com/maps/api/#';
 
     /** Fragments utilisés dans la requête SQL de présélection */
     private const SQL_NEEDLES = ['googletagmanager', 'gtag(', 'google-analytics', 'googleadservices', 'googlesyndication', 'facebook.net', 'fbq(',
@@ -278,6 +281,34 @@ class CCRGPD_Trackers
             $out[$key] = $item;
         }
         return apply_filters('ccrgpd_published_trackers', $out);
+    }
+
+    /**
+     * Services publiés rattachés à un sous-traitant (clé du registre), chargeur GTM écarté quand d'autres
+     * services le suivent : c'est ce que GTM charge qui traite les données
+     *
+     * @return array [clé => entrée du catalogue]
+     */
+    public static function published_for_processor($processor)
+    {
+        $out = [];
+        foreach (self::published() as $key => $t) {
+            if (($t['processor'] ?? '') === $processor) $out[$key] = $t;
+        }
+        if (count($out) > 1) unset($out['gtm']);
+        return $out;
+    }
+
+    /** Finalités des services Google publiés, en minuscule initiale (« mesure d'audience ») */
+    public static function google_purposes($en = false)
+    {
+        $out = [];
+        foreach (self::published_for_processor('google') as $t) {
+            $p = $en ? ($t['purpose_en'] ?? $t['purpose']) : $t['purpose'];
+            $p = $en ? lcfirst($p) : mb_strtolower(mb_substr($p, 0, 1, 'UTF-8'), 'UTF-8') . mb_substr($p, 1, null, 'UTF-8');
+            if (!in_array($p, $out, true)) $out[] = $p;
+        }
+        return $out;
     }
 
     /** Ancien nom (filtres et code tiers) */

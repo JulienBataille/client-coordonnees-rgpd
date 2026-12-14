@@ -462,8 +462,10 @@ class CCRGPD_Admin
                 <?php
                 self::row('<label for="client_raison_sociale">Raison sociale *</label>', self::input('client_raison_sociale'));
                 self::row('<label for="client_address_siege">Adresse siège social</label>', self::textarea('client_address_siege'), 'Si différente de l\'adresse établissement. Sinon laissez vide.');
-                self::row('<label for="client_responsable">Directeur de la publication *</label>', self::input('client_responsable', ['placeholder' => 'Nom du représentant légal']),
-                    'Société : son représentant légal. Association : son président. Collectivité : le maire ou le président.');
+                self::row('<label for="client_responsable">Directeur ou directrice de la publication *</label>',
+                    self::select('client_responsable_titre', CCRGPD_Constants::RESPONSABLE_TITRES, (string) get_option('client_responsable_titre', '')) . ' '
+                    . self::input('client_responsable', ['placeholder' => 'Nom du représentant légal']),
+                    'Société : son représentant légal. Association : son président. Collectivité : le maire ou le président. Le libellé choisi est celui publié dans les mentions légales.');
                 $formes = '';
                 foreach (CCRGPD_Constants::FORMES_JURIDIQUES as $k => $l) {
                     $formes .= '<option value="' . esc_attr($k) . '"' . selected(get_option('client_forme_juridique'), $k, false) . '>' . esc_html($l) . '</option>';
@@ -489,6 +491,10 @@ class CCRGPD_Admin
                 self::row('<label for="client_mediateur_name">Médiateur</label>', self::input('client_mediateur_name', ['class' => 'large-text', 'placeholder' => 'Nom de l\'entité de médiation']));
                 self::row('<label for="client_mediateur_address">Adresse postale</label>', self::textarea('client_mediateur_address'));
                 self::row('<label for="client_mediateur_url">Site internet</label>', self::input('client_mediateur_url', ['type' => 'url', 'class' => 'large-text']));
+                self::row('Précisions',
+                    self::checkbox('client_mediateur_delai', 'Délai de 60 jours : le médiateur se saisit si notre réponse à la réclamation écrite ne satisfait pas, ou en l\'absence de réponse sous 60 jours', (bool) get_option('client_mediateur_delai'))
+                    . '<br>' . self::checkbox('client_mediateur_sante', 'Exclure les litiges nés d\'une prestation sous prescription médicale (cure thermale, soins)', (bool) get_option('client_mediateur_sante')),
+                    'Ajoutées sous le médiateur, dans les mentions légales et dans <code>[client_mediateur]</code>.');
                 ?>
             </table>
         </div>
@@ -1015,9 +1021,9 @@ class CCRGPD_Admin
                     }
                     echo '<div class="detected categories-detected"><strong>📊 Données collectées :</strong> ' . implode(' ', $parts) . '</div>';
                 }
-                if (!empty($form['analysis']['unrecognized'])) {
+                if (!empty($form['analysis']['unrecognized']) && trim((string) ($config['data_override'] ?? '')) === '') {
                     $unrecognized = array_map(function ($f) { return $f['label'] ?: $f['type']; }, $form['analysis']['unrecognized']);
-                    echo '<div class="notice notice-warning inline" style="margin:10px 0;padding:8px 12px">⚠️ <strong>Champs non catégorisés :</strong> ' . esc_html(implode(', ', $unrecognized)) . '<br><small>Ces champs ne seront pas mentionnés dans la politique de confidentialité, sauf saisie dans « Données collectées ».</small></div>';
+                    echo '<div class="notice notice-info inline" style="margin:10px 0;padding:8px 12px">ℹ️ <strong>Champs sans catégorie :</strong> ' . esc_html(implode(', ', $unrecognized)) . '<br><small>Publiés sous « Informations sur votre demande ». À relire : si l\'un d\'eux relève d\'une autre catégorie ou d\'une donnée sensible (santé, situation familiale...), saisissez le texte dans « Données collectées ».</small></div>';
                 }
                 foreach ($alerts as $a) {
                     echo self::alert($a['level'], esc_html($a['message']));

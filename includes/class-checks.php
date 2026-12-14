@@ -246,10 +246,17 @@ class CCRGPD_Checks
                 $add('info', 'rgpd', 'usage_' . $id, $label . ' : intégré sur aucune page détectée. S\'il n\'est plus utilisé, désactivez-le dans l\'onglet RGPD.');
             }
             if (!empty($f['analysis']['unrecognized']) && trim((string) ($config['data_override'] ?? '')) === '') {
-                $add('info', 'rgpd', 'fields_' . $id, $label . ' : champs non catégorisés, absents des « Données collectées ».');
+                $add('info', 'rgpd', 'fields_' . $id, $label . ' : champs sans catégorie publiés sous « Informations sur votre demande », à relire.');
+            }
+            $purpose = trim((string) ($config['purpose'] ?? '')) ?: CCRGPD_Form_Analyzer::getSuggestions($f['name'])['purpose'];
+            if ($purpose === CCRGPD_Form_Analyzer::GENERIC_PURPOSE) {
+                $add('warning', 'rgpd', 'purpose_' . $id, $label . ' : finalité générique « ' . CCRGPD_Form_Analyzer::GENERIC_PURPOSE . ' », à préciser dans l\'onglet RGPD.');
             }
         }
         foreach (CCRGPD_Shortcodes::manual_treatments() as $m) {
+            if (trim((string) $m['purpose']) === '') {
+                $add('error', 'rgpd', 'manual_purpose', sprintf('Traitement « %s » : finalité non renseignée (publiée « - »).', $m['name']));
+            }
             if ($m['retention'] === 'custom' && !CCRGPD_Retention::custom($m)) {
                 $add('error', 'rgpd', 'manual_retention', sprintf('Traitement « %s » : durée personnalisée incomplète.', $m['name']));
             }

@@ -18,7 +18,8 @@ class CCRGPD_Processors
         'cloudflare' => ['name' => 'Cloudflare, Inc.', 'country' => 'US',
             'role' => 'Protection des formulaires contre les robots', 'role_en' => 'Bot protection of forms'],
         'google' => ['name' => 'Google Ireland Ltd / Google LLC', 'country' => 'US',
-            'role' => 'Services Google utilisés sur le site (mesure d\'audience, cartes, vidéos)', 'role_en' => 'Google services used on the site (analytics, maps, videos)'],
+            'role' => 'Services Google utilisés sur le site (mesure d\'audience, cartes, vidéos)', 'role_en' => 'Google services used on the site (analytics, maps, videos)',
+            'services_role' => 'Services Google utilisés sur le site', 'services_role_en' => 'Google services used on the site'],
         'meta' => ['name' => 'Meta Platforms Ireland Ltd / Meta Platforms, Inc.', 'country' => 'US',
             'role' => 'Mesure publicitaire et contenus intégrés', 'role_en' => 'Advertising measurement and embedded content'],
         'linkedin' => ['name' => 'LinkedIn Ireland Unlimited Company', 'country' => 'US',
@@ -73,21 +74,35 @@ class CCRGPD_Processors
      *
      * @return array [clé => raison]
      */
+    /**
+     * Usage de Brevo détecté : api (clé, formulaires vers les listes), plugin (extension Brevo), smtp (relais
+     * d'envoi seul, réglage de l'extension SMTP en second élément) ou chaîne vide
+     *
+     * @return array [mode, réglage SMTP]
+     */
+    public static function brevo_usage()
+    {
+        if (defined('CLIENT_BREVO_API_KEY')) return ['api', ''];
+        if (defined('SIB_PLUGIN_VERSION') || class_exists('SIB_Manager')) return ['plugin', ''];
+        foreach (self::SMTP_OPTIONS as $opt) {
+            $v = get_option($opt);
+            if ($v && preg_match('/brevo|sendinblue/i', is_string($v) ? $v : (string) wp_json_encode($v))) {
+                return ['smtp', $opt];
+            }
+        }
+        return ['', ''];
+    }
+
     public static function detected()
     {
         $found = [];
-        if (defined('CLIENT_BREVO_API_KEY')) {
+        list($brevo, $brevo_opt) = self::brevo_usage();
+        if ($brevo === 'api') {
             $found['brevo'] = 'Clé CLIENT_BREVO_API_KEY (formulaires vers les listes Brevo)';
-        } elseif (defined('SIB_PLUGIN_VERSION') || class_exists('SIB_Manager')) {
+        } elseif ($brevo === 'plugin') {
             $found['brevo'] = 'Extension Brevo';
-        } else {
-            foreach (self::SMTP_OPTIONS as $opt) {
-                $v = get_option($opt);
-                if ($v && preg_match('/brevo|sendinblue/i', is_string($v) ? $v : (string) wp_json_encode($v))) {
-                    $found['brevo'] = sprintf('Relais SMTP Brevo (réglage « %s »)', $opt);
-                    break;
-                }
-            }
+        } elseif ($brevo === 'smtp') {
+            $found['brevo'] = sprintf('Relais SMTP Brevo (réglage « %s »)', $brevo_opt);
         }
         if (CCRGPD_Shortcodes::has_turnstile()) {
             $found['cloudflare'] = 'Cloudflare Turnstile sur un formulaire';
@@ -151,7 +166,28 @@ class CCRGPD_Processors
                 'guarantee' => $c['guarantee'] ?? '',
             ];
         }
-        return self::CATALOG[$key] ?? null;
+        $e = self::CATALOG[$key] ?? null;
+        if (!$e) return null;
+        // Éditeur de traceurs (Google...) : le rôle nomme les services réellement publiés et leur finalité
+        if (!empty($e['services_role'])) {
+            $fr = $en = [];
+            foreach (CCRGPD_Trackers::published_for_processor($key) as $t) {
+                // « Google Maps (cartes intégrées) » : la précision du libellé fait doublon avec la finalité
+                $t['label'] = preg_replace('/\s*\([^)]*\)$/u', '', $t['label']);
+                $fr[] = $t['label'] . ' (' . mb_strtolower(mb_substr($t['purpose'], 0, 1, 'UTF-8'), 'UTF-8') . mb_substr($t['purpose'], 1, null, 'UTF-8') . ')';
+                $en[] = $t['label'] . ' (' . lcfirst($t['purpose_en'] ?? $t['purpose']) . ')';
+            }
+            if ($fr) {
+                $e['role'] = $e['services_role'] . ' : ' . implode(', ', $fr);
+                $e['role_en'] = $e['services_role_en'] . ': ' . implode(', ', $en);
+            }
+        }
+        // Brevo en simple relais SMTP : pas de campagne à annoncer
+        if ($key === 'brevo' && self::brevo_usage()[0] === 'smtp') {
+            $e['role'] = 'Envoi des e-mails du site';
+            $e['role_en'] = 'Sending of website emails';
+        }
+        return $e;
     }
 
     /** Liste publique : hébergeur + sous-traitants activés */
